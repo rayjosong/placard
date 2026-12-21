@@ -1,0 +1,23 @@
+[
+  {
+    "slug": "lighthouse",
+    "title": "Lighthouse",
+    "referenceImage": "lighthouse.jpg",
+    "boothPhoto": "lighthouse-booth.jpg",
+    "story": "A synthetic test artwork: a red and white lighthouse over a dark sea. Generated for Placard tests, free to redistribute."
+  },
+  {
+    "slug": "botanical-leaves",
+    "title": "Botanical Leaves",
+    "referenceImage": "botanical-leaves.jpg",
+    "boothPhoto": "botanical-leaves-booth.jpg",
+    "story": "A synthetic test artwork: a potted botanical plant with green leaves and blossoms against a warm peach arch. Generated for Placard tests, free to redistribute."
+  },
+  {
+    "slug": "geometric-sun",
+    "title": "Geometric Sun",
+    "referenceImage": "geometric-sun.jpg",
+    "boothPhoto": "geometric-sun-booth.jpg",
+    "story": "A synthetic test artwork: a gold sun over black geometric shapes. Generated for Placard tests, free to redistribute."
+  }
+]

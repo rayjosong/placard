@@ -1,0 +1,34 @@
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: placard-app
+    restart: unless-stopped
+    ports:
+      - "${PORT:-3000}:3000"
+    env_file:
+      - .env
+    environment:
+      PORT: "3000"
+      HOST: "0.0.0.0"
+      DATA_DIR: "/app/data"
+      # Optional: if mounting providers.config.yaml outside /app/data:
+      # PROVIDER_CONFIG_PATH: "/app/providers.config.yaml"
+    volumes:
+      - ${DATA_HOST_DIR:-./data}:/app/data
+      # - ./providers.config.yaml:/app/providers.config.yaml:ro
+
+  # Optional: expose via Cloudflare Tunnel from inside Docker.
+  # If `cloudflared` is already installed on the host, you can skip this
+  # service and run `cloudflared tunnel --url http://127.0.0.1:3000` directly.
+  #
+  # cloudflared:
+  #   image: cloudflare/cloudflared:latest
+  #   container_name: placard-cloudflared
+  #   restart: unless-stopped
+  #   command: tunnel --no-autoupdate run
+  #   environment:
+  #     TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN}
+  #   depends_on:
+  #     - app

@@ -1,0 +1,24 @@
+# Dependencies & build outputs
+node_modules/
+dist/
+server/dist/
+web/dist/
+
+# Local runtime state & secrets
+data/
+.env
+.env.*
+providers.config.yaml
+
+# Git & editor metadata
+.git/
+.github/
+.DS_Store
+*.log
+
+# Non-runtime docs, media, and test fixtures
+docs/
+brag-output/
+bench-queries/
+sample-bundle/
+sample-bundle.zip

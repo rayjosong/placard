@@ -1,0 +1,70 @@
+embedding:
+  provider: dev-local
+  apiKey: ""
+  baseUrl: ""
+  model: ""
+  # For OpenRouter production use:
+  # provider: openrouter
+  # model: google/gemini-embedding-2
+  # dimensions: 1536
+  # timeoutMs: 8000
+
+# Optional explicit ranked fallback chain (uncomment to customize):
+# embeddingRanking:
+#   - id: openrouter-gemini
+#     provider: openrouter
+#     model: google/gemini-embedding-2
+#     dimensions: 1536
+#     timeoutMs: 8000
+#     maxConcurrency: 24
+#   - id: openrouter-nemotron
+#     provider: openrouter
+#     model: nvidia/nemotron-3.5-embed-1b
+#     timeoutMs: 8000
+#     maxConcurrency: 24
+#   - id: openrouter-cohere
+#     provider: openrouter
+#     model: cohere/embed-5-fast
+#     timeoutMs: 8000
+#     maxConcurrency: 24
+#   - id: local-dinov2
+#     provider: local-dinov2
+#     model: Xenova/dinov2-small
+#     dimensions: 384
+#     timeoutMs: 15000
+#     maxConcurrency: 1
+
+# Optional resilience & concurrency overrides:
+# resilience:
+#   maxRetriesPerProvider: 2
+#   initialBackoffMs: 150
+#   maxBackoffMs: 1500
+#   requestDeadlineMs: 10000
+#   circuitBreakerFailureThreshold: 4
+#   circuitBreakerResetMs: 15000
+#   remoteMaxConcurrency: 24
+#   localMaxConcurrency: 1
+#   preprocessMaxConcurrency: 16
+#   queueMaxSize: 64
+#   cacheMaxEntries: 512
+#   cacheTtlMs: 300000
+
+tieBreaker:
+  provider: disabled
+  apiKey: ""
+  baseUrl: https://openrouter.ai/api/v1
+  model: qwen/qwen-vl-flash
+  timeoutMs: 3000
+
+# Matching thresholds, tuned via `npm run benchmark`.
+matching:
+  minConfidence: 0.65
+  marginThreshold: 0.06
+
+# Scan rate limits protect the paid embedding API. Every booth visitor's
+# phone shares one public IP through the Cloudflare tunnel, so keep the
+# limit generous.
+rateLimits:
+  scan:
+    max: 120
+    windowMs: 60000

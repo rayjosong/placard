@@ -1,0 +1,35 @@
+{
+  "name": "placard",
+  "version": "0.1.0",
+  "private": true,
+  "workspaces": [
+    "server",
+    "web"
+  ],
+  "scripts": {
+    "dev": "npm run dev --workspace=server & npm run dev --workspace=web & wait",
+    "dev:server": "npm run dev --workspace=server",
+    "dev:web": "npm run dev --workspace=web",
+    "build": "npm run build --workspace=web && npm run build --workspace=server",
+    "start": "npm run start --workspace=server",
+    "test": "npm run test --workspace=server && npm run test --workspace=web",
+    "test:e2e": "npm run test --workspace=server -- test/e2e.localDinov2.test.ts",
+    "typecheck": "npm run typecheck --workspace=server && npm run typecheck --workspace=web",
+    "benchmark": "tsx scripts/benchmark.ts",
+    "backup": "tsx scripts/backup.ts",
+    "load-test": "tsx scripts/load-test.ts",
+    "sample-bundle": "tsx scripts/create-sample-bundle.ts",
+    "seed-analytics": "tsx scripts/seed-analytics.ts"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2"
+  },
+  "license": "AGPL-3.0-only",
+  "description": "One shared QR code. Point your camera at any physical work. Open its story instantly.",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/rayjosong/placard.git"
+  }
+}
