@@ -6,6 +6,8 @@ import {
   type PublicSeries,
 } from "../api";
 import { track } from "../lib/analytics";
+import { useSiteConfig } from "../siteConfig";
+import { itemCountLabel, pluralNoun } from "../labelCopy";
 import type { RouteState } from "../lib/router";
 
 interface GalleryPageProps {
@@ -28,6 +30,7 @@ export default function GalleryPage({
   const [selectedSeries, setSelectedSeries] = useState<string | null>(
     initialSeriesSlug,
   );
+  const { labels } = useSiteConfig();
 
   useEffect(() => {
     setSelectedSeries(initialSeriesSlug ?? null);
@@ -52,13 +55,18 @@ export default function GalleryPage({
       .catch((err) => {
         if (cancelled) return;
         setError(
-          err instanceof Error ? err.message : "Failed to load artworks.",
+          err instanceof Error
+            ? err.message
+            : `Failed to load ${pluralNoun(labels, "artworks")}.`,
         );
         setLoading(false);
       });
     return () => {
       cancelled = true;
     };
+    // labels only shapes the fallback error copy; refetching the
+    // catalogue when config swaps in would be wasteful.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const handleSelectSeries = (slug: string | null) => {
@@ -112,9 +120,9 @@ export default function GalleryPage({
 
       <div className="gallery-controls">
         <div className="gallery-title-row">
-          <h1>All prints</h1>
+          <h1>{labels.galleryTitle}</h1>
           <span className="muted-text mono-meta small-note">
-            {`${filtered.length} ${filtered.length === 1 ? "piece" : "pieces"}`}
+            {itemCountLabel(filtered.length, labels)}
           </span>
         </div>
 
@@ -153,8 +161,8 @@ export default function GalleryPage({
           className="input"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search prints by title or series…"
-          aria-label="Search prints"
+          placeholder={`Search ${labels.itemPlural} by title or series…`}
+          aria-label={`Search ${labels.itemPlural}`}
         />
       </div>
 
@@ -174,8 +182,8 @@ export default function GalleryPage({
         <div className="card empty-state">
           <p className="muted-text">
             {artworks.length === 0
-              ? "No artworks uploaded yet."
-              : "No prints match your filter."}
+              ? `No ${pluralNoun(labels, "artworks")} uploaded yet.`
+              : `No ${labels.itemPlural} match your filter.`}
           </p>
         </div>
       )}

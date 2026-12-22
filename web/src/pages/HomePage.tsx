@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { Camera, LayoutGrid } from "lucide-react";
-import { getAboutSettings, listArtworks, type GalleryArtwork } from "../api";
+import { listArtworks, type GalleryArtwork } from "../api";
+import { DEFAULT_SITE_CONFIG, useSiteConfig } from "../siteConfig";
+import { capitalised, singularNoun } from "../labelCopy";
 import type { RouteState } from "../lib/router";
 
 interface HomePageProps {
@@ -12,7 +14,9 @@ interface HomePageProps {
 
 export default function HomePage({ onNavigate }: HomePageProps) {
   const [featured, setFeatured] = useState<GalleryArtwork[]>([]);
-  const [artistName, setArtistName] = useState("Your Name");
+  const { identity, labels, features } = useSiteConfig();
+  const brandTitle =
+    identity.displayName.trim() || DEFAULT_SITE_CONFIG.identity.displayName;
 
   useEffect(() => {
     let cancelled = false;
@@ -23,16 +27,6 @@ export default function HomePage({ onNavigate }: HomePageProps) {
       })
       .catch(() => {
         // Keep calm empty mats if catalog cannot be loaded yet
-      });
-    getAboutSettings()
-      .then((res) => {
-        if (cancelled) return;
-        if (res?.artistName?.trim()) {
-          setArtistName(res.artistName.trim());
-        }
-      })
-      .catch(() => {
-        // Keep default artist name if /api/about is unavailable
       });
     return () => {
       cancelled = true;
@@ -86,22 +80,27 @@ export default function HomePage({ onNavigate }: HomePageProps) {
     <main className="page home-page">
       <header className="top-bar home-top-bar">
         <div className="home-brand-group">
-          <span className="brand-title">{artistName}</span>
+          <span className="brand-title">{brandTitle}</span>
           <span className="home-event-meta mono-meta">
-            Table prints
+            {labels.homeMeta}
           </span>
         </div>
-        <button
-          type="button"
-          className="btn-link btn-link-underline"
-          onClick={() => onNavigate("/about")}
-        >
-          About
-        </button>
+        {features.about && (
+          <button
+            type="button"
+            className="btn-link btn-link-underline"
+            onClick={() => onNavigate("/about")}
+          >
+            About
+          </button>
+        )}
       </header>
 
       <section className="home-main">
-        <div className="home-collage" aria-label="Featured exhibition prints">
+        <div
+          className="home-collage"
+          aria-label={`Featured exhibition ${labels.itemPlural}`}
+        >
           {stackOrder.map(({ slotIndex, art, className }) => {
             const isHero = slotIndex === 0;
             if (!art) {
@@ -109,12 +108,15 @@ export default function HomePage({ onNavigate }: HomePageProps) {
                 <div key={slotIndex} className={className} aria-hidden="true">
                   <div className="home-mat-frame">
                     <div className="home-mat-placeholder">
-                      Print {slotIndex + 1}
+                      {capitalised(singularNoun(labels, "print"))}{" "}
+                      {slotIndex + 1}
                     </div>
                   </div>
                   {isHero && (
                     <div className="home-hero-caption">
-                      <span className="home-hero-title">Table print</span>
+                      <span className="home-hero-title">
+                        Table {singularNoun(labels, "print")}
+                      </span>
                       <span className="home-hero-dims mono-meta">
                         60 × 96 mm
                       </span>
@@ -165,10 +167,7 @@ export default function HomePage({ onNavigate }: HomePageProps) {
           })}
         </div>
 
-        <p className="home-intro">
-          Point your camera at any print on the table to read the story behind
-          it.
-        </p>
+        <p className="home-intro">{labels.homeIntro}</p>
 
         <div className="home-actions">
           <button
@@ -177,16 +176,18 @@ export default function HomePage({ onNavigate }: HomePageProps) {
             onClick={() => onNavigate("/scan")}
           >
             <Camera size={18} strokeWidth={1.75} aria-hidden="true" />
-            Scan an artwork
+            {labels.scanCta}
           </button>
-          <button
-            type="button"
-            className="btn btn-ghost btn-block home-secondary-action"
-            onClick={() => onNavigate("/gallery")}
-          >
-            <LayoutGrid size={18} strokeWidth={1.75} aria-hidden="true" />
-            Browse all prints
-          </button>
+          {features.gallery && (
+            <button
+              type="button"
+              className="btn btn-ghost btn-block home-secondary-action"
+              onClick={() => onNavigate("/gallery")}
+            >
+              <LayoutGrid size={18} strokeWidth={1.75} aria-hidden="true" />
+              {labels.browseCta}
+            </button>
+          )}
         </div>
       </section>
     </main>

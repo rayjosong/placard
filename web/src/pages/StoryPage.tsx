@@ -21,6 +21,8 @@ import TimelapseTheater, {
   formatTimelapseTime,
 } from "../components/TimelapseTheater";
 import { track } from "../lib/analytics";
+import { useSiteConfig } from "../siteConfig";
+import { capitalised, singularNoun } from "../labelCopy";
 import type { PreloadedArtwork, RouteState } from "../lib/router";
 
 interface StoryPageProps {
@@ -78,9 +80,6 @@ interface DeckChapter {
   label: string;
   paragraphs?: string[];
 }
-
-const DEFAULT_HOW_TO_USE =
-  "Keep this print on your desk, slip it into a journal or book as a keepsake bookmark, or frame it in a 4×6 mat.\n\nIf you’d like to revisit the story or show a friend later, scan the print again anytime or save this page.";
 
 function getSafeExternalUrl(url: string | null | undefined): string | null {
   if (!url) return null;
@@ -184,6 +183,11 @@ export default function StoryPage({
   scanId = null,
   onNavigate,
 }: StoryPageProps) {
+  const { identity, labels, features } = useSiteConfig();
+  // Latest labels for async error copy, without retriggering the
+  // artwork fetch (and deck reset) when config swaps in after mount.
+  const labelsRef = useRef(labels);
+  labelsRef.current = labels;
   const [artwork, setArtwork] = useState<ArtworkDetail | null>(() =>
     buildInitialArtwork(slug, preloaded),
   );
@@ -197,7 +201,6 @@ export default function StoryPage({
   const [videoDuration, setVideoDuration] = useState<number | null>(null);
   const [videoAspectRatio, setVideoAspectRatio] = useState<number | null>(null);
   const [resumeTime, setResumeTime] = useState(0);
-  const [howToUseText, setHowToUseText] = useState(DEFAULT_HOW_TO_USE);
   const [flip, setFlip] = useState<FlipState | null>(null);
   const [isSpread, setIsSpread] = useState(matchesSpread);
 
@@ -263,16 +266,15 @@ export default function StoryPage({
       .then((res) => {
         if (cancelled) return;
         setArtwork(res.artwork);
-        if (typeof res.howToUse === "string") {
-          setHowToUseText(res.howToUse);
-        }
         setLoading(false);
       })
       .catch((err) => {
         if (cancelled) return;
         if (!matchedPreload) {
           setError(
-            err instanceof Error ? err.message : "Could not load artwork.",
+            err instanceof Error
+              ? err.message
+              : `Could not load ${labelsRef.current.itemSingular}.`,
           );
         }
         setLoading(false);
@@ -337,7 +339,7 @@ export default function StoryPage({
       list.push({
         key: "series",
         id: "series",
-        label: "About the series",
+        label: labels.seriesLabel,
       });
     }
     if (safeTimelapseUrl) {
@@ -360,12 +362,12 @@ export default function StoryPage({
       list.push({
         key: "story",
         id: "story",
-        label: "The story",
+        label: labels.storyLabel,
         paragraphs: storyParagraphs,
       });
     }
 
-    const howToUseParagraphs = splitParagraphs(howToUseText);
+    const howToUseParagraphs = splitParagraphs(identity.howToUse);
     if (howToUseParagraphs.length > 0) {
       list.push({
         key: "how_to_use",
@@ -382,7 +384,9 @@ export default function StoryPage({
     safeTimelapseUrl,
     safeReferencePhotoUrl,
     storyText,
-    howToUseText,
+    identity.howToUse,
+    labels.seriesLabel,
+    labels.storyLabel,
   ]);
 
   const timelapseIndex = chapters.findIndex((c) => c.id === "timelapse");
@@ -861,10 +865,14 @@ export default function StoryPage({
           <button
             type="button"
             className="btn-link"
-            onClick={() => onNavigate(fromScan ? "/scan" : "/gallery")}
+            onClick={() =>
+              onNavigate(
+                fromScan ? "/scan" : features.gallery ? "/gallery" : "/",
+              )
+            }
           >
             <ArrowLeft size={16} strokeWidth={1.75} aria-hidden="true" />
-            {fromScan ? "Match" : "All prints"}
+            {fromScan ? "Match" : features.gallery ? labels.galleryTitle : "Home"}
           </button>
           <button
             type="button"
@@ -893,25 +901,28 @@ export default function StoryPage({
             <ArrowLeft size={16} strokeWidth={1.75} aria-hidden="true" />
             Home
           </button>
-          <button
-            type="button"
-            className="btn-link"
-            onClick={() => onNavigate("/gallery")}
-          >
-            Browse all
-          </button>
+          {features.gallery && (
+            <button
+              type="button"
+              className="btn-link"
+              onClick={() => onNavigate("/gallery")}
+            >
+              Browse all
+            </button>
+          )}
         </header>
         <div className="card empty-state">
-          <h1>Artwork not found</h1>
+          <h1>{capitalised(labels.itemSingular)} not found</h1>
           <p className="muted-text">
-            {error ?? "This artwork may have been moved or removed."}
+            {error ??
+              `This ${labels.itemSingular} may have been moved or removed.`}
           </p>
           <button
             type="button"
             className="btn btn-primary btn-block"
             onClick={() => onNavigate("/scan")}
           >
-            Scan an artwork
+            {labels.scanCta}
           </button>
         </div>
       </main>
@@ -1078,10 +1089,16 @@ export default function StoryPage({
         <button
           type="button"
           className="btn-link story-back-link"
-          onClick={() => onNavigate(fromScan ? "/scan" : "/gallery")}
+          onClick={() =>
+            onNavigate(
+              fromScan ? "/scan" : features.gallery ? "/gallery" : "/",
+            )
+          }
         >
           <ArrowLeft size={15} strokeWidth={1.75} aria-hidden="true" />
-          <span>{fromScan ? "Match" : "All prints"}</span>
+          <span>
+            {fromScan ? "Match" : features.gallery ? labels.galleryTitle : "Home"}
+          </span>
         </button>
 
         <div className="story-folio-group">
@@ -1106,9 +1123,9 @@ export default function StoryPage({
               setShowAlternatives(true);
             }}
           >
-            Not this piece?
+            Not this {singularNoun(labels, "piece")}?
           </button>
-        ) : fromScan ? (
+        ) : fromScan && features.gallery ? (
           <button
             type="button"
             className="btn-link btn-link-underline"
@@ -1247,7 +1264,7 @@ export default function StoryPage({
                 key={chapter.key}
                 className={motion.className}
                 style={motion.style}
-                aria-label="Artwork cover"
+                aria-label={`${capitalised(labels.itemSingular)} cover`}
                 aria-hidden={!isSlideVisible(idx)}
               >
                 <div className="cover-page-inner">
@@ -1266,7 +1283,8 @@ export default function StoryPage({
                     {(artwork.series?.name || fromScan) && (
                       <div className="artwork-cover-kicker-row">
                         <span className="mono-meta muted-text">
-                          {artwork.series?.name ?? "Table Print"}
+                          {artwork.series?.name ??
+                            `Table ${capitalised(singularNoun(labels, "print"))}`}
                         </span>
                         {fromScan && (
                           <span className="matched-stamp">MATCHED</span>
@@ -1297,13 +1315,13 @@ export default function StoryPage({
                 key={chapter.key}
                 className={motion.className}
                 style={motion.style}
-                aria-label="About the series"
+                aria-label={labels.seriesLabel}
                 aria-hidden={!isSlideVisible(idx)}
               >
                 <div className="book-page-inner">
                   {renderFolioHeader(
                     artwork.series?.name ?? "Series notes",
-                    "About the series",
+                    labels.seriesLabel,
                   )}
                   <div className="reading-prose">
                     {renderParagraphList(
@@ -1417,7 +1435,8 @@ export default function StoryPage({
                     </div>
                     <div className="timelapse-caption-row">
                       <span className="mono-meta muted-text">
-                        From first sketch to final print
+                        From first sketch to final{" "}
+                        {singularNoun(labels, "print")}
                       </span>
                       <span
                         className="timelapse-watch-cue mono-meta"
@@ -1482,20 +1501,20 @@ export default function StoryPage({
                 key={chapter.key}
                 className={motion.className}
                 style={motion.style}
-                aria-label="Story"
+                aria-label={labels.storyLabel}
                 aria-hidden={!isSlideVisible(idx)}
               >
                 <div className="book-page-inner">
                   {renderFolioHeader(
                     artwork.series?.name ?? artwork.title,
-                    "The story",
+                    labels.storyLabel,
                   )}
                   <div className="reading-prose">
                     {renderParagraphList(
                       chapter.paragraphs ?? [],
                       loading
                         ? "Loading story…"
-                        : "No story written for this piece yet.",
+                        : `No story written for this ${singularNoun(labels, "piece")} yet.`,
                     )}
                   </div>
 
@@ -1553,7 +1572,9 @@ export default function StoryPage({
 
                 <div className="outro-colophon">
                   <div className="outro-colophon-row">
-                    <span className="mono-meta muted-text">Piece</span>
+                    <span className="mono-meta muted-text">
+                      {capitalised(singularNoun(labels, "piece"))}
+                    </span>
                     <span className="outro-colophon-val">{artwork.title}</span>
                   </div>
                   {artwork.series?.name && (
@@ -1579,7 +1600,8 @@ export default function StoryPage({
                     </div>
                   )}
                   <p className="outro-colophon-note">
-                    Point your camera at another print on the table to read its
+                    Point your camera at another{" "}
+                    {singularNoun(labels, "print")} on the table to read its
                     story.
                   </p>
                 </div>
@@ -1595,10 +1617,10 @@ export default function StoryPage({
                       strokeWidth={1.75}
                       aria-hidden="true"
                     />
-                    Scan another print
+                    Scan another {singularNoun(labels, "print")}
                   </button>
 
-                  {artwork.series?.slug && (
+                  {features.gallery && artwork.series?.slug && (
                     <button
                       type="button"
                       className="btn btn-secondary btn-block"
@@ -1637,18 +1659,20 @@ export default function StoryPage({
                   )}
 
                   <div className="outro-utility-row">
-                    <button
-                      type="button"
-                      className="btn btn-ghost outro-utility-btn"
-                      onClick={() => void handleShare()}
-                    >
-                      <Share2
-                        size={16}
-                        strokeWidth={1.75}
-                        aria-hidden="true"
-                      />
-                      Share this piece
-                    </button>
+                    {features.share && (
+                      <button
+                        type="button"
+                        className="btn btn-ghost outro-utility-btn"
+                        onClick={() => void handleShare()}
+                      >
+                        <Share2
+                          size={16}
+                          strokeWidth={1.75}
+                          aria-hidden="true"
+                        />
+                        Share this {singularNoun(labels, "piece")}
+                      </button>
+                    )}
 
                     <button
                       type="button"
@@ -1664,12 +1688,18 @@ export default function StoryPage({
                     </button>
                   </div>
 
-                  {shareNote && (
+                  {features.share && shareNote && (
                     <p className="share-toast" role="status">
                       {shareNote}
                     </p>
                   )}
                 </div>
+
+                {features.placardCredit && (
+                  <p className="mono-meta muted-text" style={{ margin: 0 }}>
+                    Powered by Placard
+                  </p>
+                )}
               </div>
               {isSpread && renderPeelCue(idx)}
             </section>
@@ -1719,7 +1749,7 @@ export default function StoryPage({
             className="btn-link btn-link-underline deck-scan-link"
             onClick={() => onNavigate("/scan")}
           >
-            Scan another piece
+            Scan another {singularNoun(labels, "piece")}
           </button>
         ) : (
           <span className="mono-meta muted-text">End of story</span>
@@ -1741,7 +1771,9 @@ export default function StoryPage({
           <div className="sheet-panel">
             <div className="sheet-handle" aria-hidden="true" />
             <div className="sheet-header">
-              <h2 className="sheet-title">Not this piece?</h2>
+              <h2 className="sheet-title">
+                Not this {singularNoun(labels, "piece")}?
+              </h2>
               <button
                 type="button"
                 className="btn-link"
@@ -1799,13 +1831,15 @@ export default function StoryPage({
                 <Camera size={18} strokeWidth={1.75} aria-hidden="true" />
                 Scan again
               </button>
-              <button
-                type="button"
-                className="btn btn-secondary"
-                onClick={() => onNavigate("/gallery")}
-              >
-                Browse all
-              </button>
+              {features.gallery && (
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  onClick={() => onNavigate("/gallery")}
+                >
+                  Browse all
+                </button>
+              )}
             </div>
           </div>
         </div>
