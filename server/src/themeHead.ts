@@ -285,10 +285,13 @@ function getAttr(tag: string, name: string): string | null {
 function setAttr(tag: string, name: string, value: string): string {
   const attr = `${name}="${escapeHtmlAttr(value)}"`;
   const existing = new RegExp(`\\b${name}\\s*=\\s*(?:"[^"]*"|'[^']*')`, "i");
+  // Replacer functions, never replacement strings: a value containing
+  // "$&", "$'" or "$`" would otherwise expand to the matched text or
+  // the rest of the document and break out of the attribute/title.
   if (existing.test(tag)) {
-    return tag.replace(existing, attr);
+    return tag.replace(existing, () => attr);
   }
-  return tag.replace(/\s*\/?>$/, ` ${attr}>`);
+  return tag.replace(/\s*\/?>$/, () => ` ${attr}>`);
 }
 
 function removeAttr(tag: string, name: string): string {
@@ -322,8 +325,7 @@ export function applySiteConfigToHtml(
 
   // <title>
   if (/<title\b[^>]*>[\s\S]*?<\/title>/i.test(out)) {
-    out = out.replace(
-      /<title\b[^>]*>[\s\S]*?<\/title>/i,
+    out = out.replace(/<title\b[^>]*>[\s\S]*?<\/title>/i, () =>
       `<title>${escapeHtmlText(title)}</title>`
     );
   } else {
@@ -414,7 +416,7 @@ export function applySiteConfigToHtml(
   const existingStyle =
     /<style\b[^>]*\bid\s*=\s*(?:"placard-theme"|'placard-theme')[^>]*>[\s\S]*?<\/style>/i;
   if (existingStyle.test(out)) {
-    out = out.replace(existingStyle, style);
+    out = out.replace(existingStyle, () => style);
     // Replaced in place: if it sat before the bundled CSS it would lose
     // the cascade, so move it to the end of <head> when there is one.
     if (/<\/head>/i.test(out)) {
@@ -436,7 +438,7 @@ export function applySiteConfigToHtml(
   if (insertions.length === 0) return out;
   const block = insertions.join("\n    ");
   if (/<\/head>/i.test(out)) {
-    return out.replace(/[ \t]*<\/head>/i, `    ${block}\n  </head>`);
+    return out.replace(/[ \t]*<\/head>/i, () => `    ${block}\n  </head>`);
   }
   if (/<body\b[^>]*>/i.test(out)) {
     return out.replace(/<body\b[^>]*>/i, (tag) => `<head>\n    ${block}\n  </head>\n  ${tag}`);
