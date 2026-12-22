@@ -735,13 +735,19 @@
 /* ---------- Small screens: sidebar becomes a top bar ---------- */
 
 @media (max-width: 860px) {
+  /* minmax(0, 1fr), not 1fr: a bare 1fr is minmax(auto, 1fr), so the
+     column takes the min-content width of its widest child — the
+     non-wrapping nav row — and the whole shell overflows the phone
+     viewport (scrollWidth 449 at 390px) even though the nav itself
+     scrolls. Same pattern wherever a single-column grid collapses. */
   .admin-shell {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .admin-sidebar {
     position: static;
     height: auto;
+    min-width: 0;
     gap: 12px;
     padding: 14px 16px 10px;
     border-right: 0;
@@ -750,6 +756,7 @@
 
   .admin-nav {
     flex-direction: row;
+    min-width: 0;
     overflow-x: auto;
     padding-bottom: 2px;
     scrollbar-width: none;
@@ -815,12 +822,36 @@
     flex-wrap: wrap;
   }
 
+  /* Thumb + info own the first line; Preview/Edit/Delete wrap to their
+     own line instead of squeezing the title into a narrow column.
+     Extra class in the selector: the layout-base rules further down
+     this file set flex: 1 on .admin-artwork-info at equal specificity
+     and would otherwise win by source order. */
+  .admin-page .admin-artwork-row .admin-artwork-info {
+    flex: 1 1 calc(100% - 70px);
+  }
+
+  .admin-page .admin-artwork-row .admin-artwork-actions {
+    margin-left: auto;
+  }
+
   .admin-page .admin-toolbar {
     flex-wrap: wrap;
   }
 
   .admin-page .admin-toolbar .input {
+    /* Own line on phones; sharing the row with Series/Add squeezes the
+       filter to a sliver. Buttons wrap below it. */
+    flex: 1 1 100%;
     max-width: none;
+  }
+}
+
+@media (max-width: 600px) {
+  /* Tab title plus the nav already say where you are; the description
+     only wraps into a narrow column beside the topbar actions. */
+  .admin-topbar-title p {
+    display: none;
   }
 }
 
@@ -847,7 +878,7 @@
 }
 .admin-page .form-grid-2 {
   display: grid;
-  grid-template-columns: 1fr;
+  grid-template-columns: minmax(0, 1fr);
 }
 @media (min-width: 600px) {
 .admin-page .form-grid-2 {
@@ -936,6 +967,10 @@
 }
 .admin-page .code-block {
   margin: 0;
+  /* Same flex-item minimum-size trap as .table-scroll: scroll the
+     manifest sample inside the card, never stretch the card. */
+  min-width: 0;
+  max-width: 100%;
   font-family: var(--font-mono);
   overflow-x: auto;
 }
@@ -1007,6 +1042,11 @@
   flex-wrap: wrap;
 }
 .admin-page .table-scroll {
+  /* Flex/grid item in the panel: without min-width: 0 its automatic
+     minimum is the table's min-content, so a wide table stretches the
+     card past the viewport instead of scrolling inside it. */
+  min-width: 0;
+  max-width: 100%;
   overflow-x: auto;
 }
 .admin-page .stats-table {
@@ -1341,7 +1381,7 @@
 
 @media (max-width: 900px) {
   .admin-page .analytics-grid-2 {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .admin-page .analytics-bar-row {
@@ -1731,7 +1771,7 @@
 
 @media (max-width: 860px) {
   .admin-page .admin-media-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .admin-page .admin-series-row {
@@ -2134,7 +2174,7 @@
 
 @media (max-width: 600px) {
   .admin-page .customize-presets {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
