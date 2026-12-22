@@ -41,8 +41,12 @@ of pretending certainty. Knowing when not to match is a feature.
   match confirmation, story pages with external links, gallery browsing,
   and a file picker fallback when the camera is unavailable.
 - **Admin dashboard.** Password protected catalogue management, multiple
-  reference images per piece, bulk ZIP or CSV import, one click
-  re-indexing, and an About page you can edit without touching code.
+  reference images per piece, bulk ZIP or CSV import, and one click
+  re-indexing.
+- **Make it yours without code.** A Customize tab sets your name,
+  exhibition title, logo, theme, wording and features, with a live
+  phone preview, plus a printable QR sign generator. See
+  [Customising your site](#customising-your-site).
 - **Analytics.** Scans, confirmations, corrections, story views and
   link clicks, with time ranges, funnels and top pieces. Privacy light
   by design, see below.
@@ -54,6 +58,35 @@ of pretending certainty. Knowing when not to match is a feature.
 
 Placard was built for a real two day art booth with 31 artworks and ran
 live for visitors throughout.
+
+## Customising your site
+
+Placard ships with sensible defaults, then becomes your booth from the
+admin **Customize** tab. No code, no redeploy. Changes preview live at
+phone width and apply to the public site when you save.
+
+![Customize tab with live phone preview, sample data](docs/images/customize-tab.png)
+
+- **Identity.** Display name, exhibition title, tagline, logo upload,
+  artist bio, how-to-use text and links. The name and title also drive
+  the browser tab title, social preview metadata and install manifest.
+- **Theme.** Three presets (Paper, Gallery, Darkroom) or your own
+  background, surface, ink and accent colours, font pairing and corner
+  radius. Contrast warnings flag combinations that are hard to read.
+- **Labels.** Rename the things your visitors see: artwork, print,
+  poster, exhibit. Home intro, scan and browse calls to action, gallery
+  title and story chapter labels are all editable.
+- **Features.** Turn the gallery, About page, share button and the
+  small "Powered by Placard" credit on or off. Disabled pages are
+  removed from navigation and routing, not just hidden.
+- **QR sign.** Generate the table sign or poster visitors scan first:
+  A5 or A4, using your saved identity and theme, as a 300dpi PNG or
+  direct print.
+
+![Darkroom preset on the visitor home page, sample data](docs/images/darkroom-home.png)
+
+The full walkthrough, including defaults, resets and current limits,
+is in [`docs/customisation.md`](docs/customisation.md).
 
 ## Quickstart
 
