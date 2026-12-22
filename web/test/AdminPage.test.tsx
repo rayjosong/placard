@@ -592,7 +592,7 @@ describe("AdminPage login, artwork metadata, bulk import, and re-index UI", () =
     fireEvent.click(await screen.findByRole("button", { name: /^customize$/i }));
     const scanCta = await screen.findByLabelText(/scan call to action/i);
     fireEvent.change(scanCta, { target: { value: "Scan a poster" } });
-    expect(screen.getByText(/unsaved changes/i)).toBeTruthy();
+    expect(screen.getByText(/unsaved draft · \d+ edits?/i)).toBeTruthy();
 
     // Declining the discard confirmation keeps the draft on screen.
     fireEvent.click(screen.getByRole("button", { name: /^artworks/i }));

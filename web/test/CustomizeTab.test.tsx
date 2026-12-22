@@ -6,7 +6,9 @@ import {
   screen,
   waitFor,
 } from "@testing-library/react";
-import CustomizeTab from "../src/components/admin/CustomizeTab";
+import CustomizeTab, {
+  countConfigEdits,
+} from "../src/components/admin/CustomizeTab";
 import {
   DEFAULT_SITE_CONFIG,
   type SiteConfig,
@@ -162,7 +164,7 @@ describe("CustomizeTab", () => {
     fireEvent.change(screen.getByLabelText(/scan call to action/i), {
       target: { value: "Scan a poster" },
     });
-    expect(screen.getByText(/unsaved changes/i)).toBeTruthy();
+    expect(screen.getByText(/unsaved draft · 1 edit$/i)).toBeTruthy();
     expect(onDirtyChange).toHaveBeenCalledWith(true);
 
     fireEvent.click(screen.getByRole("button", { name: /save changes/i }));
@@ -246,7 +248,7 @@ describe("CustomizeTab", () => {
     );
     expect(screen.getByDisplayValue("Scan an artwork")).toBeTruthy();
     // Form-only until save: dirty, and identity is untouched.
-    expect(screen.getByText(/unsaved changes/i)).toBeTruthy();
+    expect(screen.getByText(/unsaved draft · 1 edit$/i)).toBeTruthy();
     expect(screen.getByDisplayValue("Deb Example")).toBeTruthy();
   });
 
@@ -295,6 +297,66 @@ describe("CustomizeTab", () => {
     fireEvent.click(screen.getByRole("button", { name: /save changes/i }));
 
     expect(await screen.findByText(/labels\.scancta is too long/i)).toBeTruthy();
-    expect(screen.getByText(/unsaved changes/i)).toBeTruthy();
+    expect(screen.getByText(/unsaved draft · 1 edit$/i)).toBeTruthy();
+  });
+});
+
+describe("CustomizeTab dirty count (V2 honest dirty state)", () => {
+  it("save is disabled when clean and the count tracks leaf edits", async () => {
+    await renderTab();
+
+    const save = screen.getByRole("button", { name: /save changes/i }) as HTMLButtonElement;
+    expect(save.disabled).toBe(true);
+    expect(screen.getByText(/all changes saved/i)).toBeTruthy();
+
+    fireEvent.change(screen.getByLabelText(/scan call to action/i), {
+      target: { value: "Scan a poster" },
+    });
+    expect(screen.getByText(/unsaved draft · 1 edit$/i)).toBeTruthy();
+    expect(save.disabled).toBe(false);
+
+    fireEvent.change(screen.getByLabelText(/^tagline$/i), {
+      target: { value: "New tagline" },
+    });
+    fireEvent.click(screen.getByRole("checkbox", { name: /share button/i }));
+    expect(screen.getByText(/unsaved draft · 3 edits$/i)).toBeTruthy();
+
+    // Reverting a field drops it from the count.
+    fireEvent.change(screen.getByLabelText(/scan call to action/i), {
+      target: { value: "Scan a print" },
+    });
+    expect(screen.getByText(/unsaved draft · 2 edits$/i)).toBeTruthy();
+  });
+
+  it("a preset tap counts its colour changes, not the preset label", async () => {
+    await renderTab();
+    // Paper -> Gallery: background, surface, ink and accent all differ.
+    fireEvent.click(screen.getByRole("button", { name: /gallery.*white walls/i }));
+    expect(screen.getByText(/unsaved draft · 4 edits$/i)).toBeTruthy();
+    // Back to Paper: clean again, save disabled.
+    fireEvent.click(screen.getByRole("button", { name: /^paper/i }));
+    expect(screen.getByText(/all changes saved/i)).toBeTruthy();
+    expect(
+      (screen.getByRole("button", { name: /save changes/i }) as HTMLButtonElement).disabled,
+    ).toBe(true);
+  });
+
+  it("countConfigEdits counts links per row and ignores the logo", () => {
+    const saved = loadedConfig();
+    const draft = JSON.parse(JSON.stringify(saved)) as SiteConfig;
+    expect(countConfigEdits(saved, draft)).toBe(0);
+
+    draft.identity.logoUrl = "/media/branding/logo.png";
+    expect(countConfigEdits(saved, draft)).toBe(0);
+
+    // One row changed in both cells still counts once; an added row once.
+    draft.identity.links[0] = { label: "Site", url: "https://example.com" };
+    draft.identity.links.push({ label: "", url: "" });
+    expect(countConfigEdits(saved, draft)).toBe(2);
+
+    // Naming a custom colour set that already equals a preset counts 1.
+    const custom = JSON.parse(JSON.stringify(saved)) as SiteConfig;
+    custom.theme.preset = "custom";
+    expect(countConfigEdits(saved, custom)).toBe(1);
   });
 });
