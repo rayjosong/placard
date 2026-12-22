@@ -445,7 +445,10 @@ describe("Security & Hardening", () => {
       }
     });
 
-    it("rejects bulk-import ZIP archives exceeding 100 MB with 413", async () => {
+    // Generous per-test timeout: allocating/parsing a 100 MB payload is
+    // CPU-bound and slow on small shared machines; the 413 assertion and
+    // payload size are unchanged (see worker cap in vitest.config.ts).
+    it("rejects bulk-import ZIP archives exceeding 100 MB with 413", { timeout: 60_000 }, async () => {
       const { app, db } = createTestContext();
 
       try {
@@ -500,7 +503,12 @@ describe("Security & Hardening", () => {
       }
     });
 
-    it("rejects bulk-import ZIP archives exceeding 250 MB uncompressed with 400", async () => {
+    // Generous per-test timeout: deflating a 250 MB zero-filled buffer is
+    // CPU-bound and timed out under default parallelism on a 1.5-CPU VM
+    // while passing solo. Payload and assertions are unchanged so the
+    // uncompressed-size guard is still exercised at full scale (see also
+    // the worker cap in vitest.config.ts).
+    it("rejects bulk-import ZIP archives exceeding 250 MB uncompressed with 400", { timeout: 60_000 }, async () => {
       const { app, db } = createTestContext();
 
       try {
