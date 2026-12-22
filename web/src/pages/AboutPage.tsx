@@ -1,7 +1,7 @@
-import { Fragment, useEffect, useState } from "react";
+import { Fragment } from "react";
 import { ArrowLeft, ArrowUpRight, Camera, LayoutGrid } from "lucide-react";
-import { getAboutSettings, type AboutSettings } from "../api";
 import { track } from "../lib/analytics";
+import { useSiteConfig } from "../siteConfig";
 import type { RouteState } from "../lib/router";
 
 interface AboutPageProps {
@@ -10,13 +10,6 @@ interface AboutPageProps {
     options?: { replace?: boolean; state?: RouteState },
   ) => void;
 }
-
-const DEFAULT_ABOUT: AboutSettings = {
-  artistName: "Your Name",
-  exhibitionTitle: "Exhibition",
-  bio: "Every piece on display carries a small story. Scan any work or browse the archive to read along.",
-  links: [],
-};
 
 function getSafeUrl(url: string): string | null {
   try {
@@ -31,24 +24,9 @@ function getSafeUrl(url: string): string | null {
 }
 
 export default function AboutPage({ onNavigate }: AboutPageProps) {
-  const [about, setAbout] = useState<AboutSettings>(DEFAULT_ABOUT);
+  const { identity, labels, features } = useSiteConfig();
 
-  useEffect(() => {
-    let cancelled = false;
-    getAboutSettings()
-      .then((res) => {
-        if (cancelled) return;
-        setAbout(res);
-      })
-      .catch(() => {
-        // Retain clean default copy if /api/about is unavailable
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  const paragraphs = about.bio.trim().split(/\r?\n\s*\r?\n/);
+  const paragraphs = identity.bio.trim().split(/\r?\n\s*\r?\n/);
 
   return (
     <main className="page about-page">
@@ -73,8 +51,26 @@ export default function AboutPage({ onNavigate }: AboutPageProps) {
 
       <article className="about-article">
         <span aria-hidden="true" className="crop-mark-tl" />
-        <p className="series-kicker">{about.exhibitionTitle}</p>
-        <h1 className="about-title">{about.artistName}</h1>
+        {identity.logoUrl && (
+          <img
+            src={identity.logoUrl}
+            alt={`${identity.displayName} logo`}
+            className="about-logo"
+            style={{
+              maxWidth: "160px",
+              maxHeight: "80px",
+              objectFit: "contain",
+              alignSelf: "flex-start",
+            }}
+          />
+        )}
+        <p className="series-kicker">{identity.exhibitionTitle}</p>
+        <h1 className="about-title">{identity.displayName}</h1>
+        {identity.tagline.trim() && (
+          <p className="muted-text" style={{ margin: 0 }}>
+            {identity.tagline}
+          </p>
+        )}
 
         <div className="reading-prose">
           {paragraphs.map((paragraph, pIdx) => {
@@ -92,9 +88,9 @@ export default function AboutPage({ onNavigate }: AboutPageProps) {
           })}
         </div>
 
-        {about.links.length > 0 && (
+        {identity.links.length > 0 && (
           <nav className="about-links-list" aria-label="Artist links">
-            {about.links.map((link, idx) => {
+            {identity.links.map((link, idx) => {
               const safeHref = getSafeUrl(link.url);
               if (!safeHref) return null;
               return (
@@ -130,17 +126,25 @@ export default function AboutPage({ onNavigate }: AboutPageProps) {
             onClick={() => onNavigate("/scan")}
           >
             <Camera size={18} strokeWidth={1.5} aria-hidden="true" />
-            Scan an artwork
+            {labels.scanCta}
           </button>
-          <button
-            type="button"
-            className="btn btn-secondary btn-block"
-            onClick={() => onNavigate("/gallery")}
-          >
-            <LayoutGrid size={18} strokeWidth={1.5} aria-hidden="true" />
-            Browse all prints
-          </button>
+          {features.gallery && (
+            <button
+              type="button"
+              className="btn btn-secondary btn-block"
+              onClick={() => onNavigate("/gallery")}
+            >
+              <LayoutGrid size={18} strokeWidth={1.5} aria-hidden="true" />
+              {labels.browseCta}
+            </button>
+          )}
         </div>
+
+        {features.placardCredit && (
+          <p className="mono-meta muted-text" style={{ margin: 0 }}>
+            Powered by Placard
+          </p>
+        )}
       </article>
     </main>
   );

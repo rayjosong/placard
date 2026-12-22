@@ -392,10 +392,6 @@ export function getHealth(): Promise<HealthResponse> {
   return requestJson<HealthResponse>("/api/health");
 }
 
-export function getAboutSettings(): Promise<AboutSettings> {
-  return requestJson<AboutSettings>("/api/about");
-}
-
 export function scanArtwork(imageBlob: Blob): Promise<ScanResponse> {
   const form = new FormData();
   form.append("image", imageBlob, "scan.jpg");

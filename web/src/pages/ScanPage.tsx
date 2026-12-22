@@ -25,6 +25,8 @@ import {
   stopMediaStream,
 } from "../lib/camera";
 import { track } from "../lib/analytics";
+import { useSiteConfig } from "../siteConfig";
+import { capitalised, pluralNoun, singularNoun } from "../labelCopy";
 import type { RouteState } from "../lib/router";
 
 interface ScanPageProps {
@@ -215,6 +217,7 @@ function formatCandidateMeta(candidate: ScanMatch): string {
 }
 
 export default function ScanPage({ onNavigate }: ScanPageProps) {
+  const { labels, features } = useSiteConfig();
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const stageRef = useRef<HTMLDivElement | null>(null);
   const guideRef = useRef<HTMLDivElement | null>(null);
@@ -500,7 +503,7 @@ export default function ScanPage({ onNavigate }: ScanPageProps) {
 
       if (typeof navigator !== "undefined" && navigator.onLine === false) {
         setScanError(
-          "You appear to be offline. Reconnect to match this artwork.",
+          `You appear to be offline. Reconnect to match this ${labels.itemSingular}.`,
         );
         setMode("sheet");
         isSubmittingRef.current = false;
@@ -519,14 +522,14 @@ export default function ScanPage({ onNavigate }: ScanPageProps) {
         const message =
           err instanceof Error
             ? err.message
-            : "Could not match artwork. Please try again.";
+            : `Could not match ${labels.itemSingular}. Please try again.`;
         setScanError(message);
         setMode("sheet");
       } finally {
         isSubmittingRef.current = false;
       }
     },
-    [navigateToMatch],
+    [navigateToMatch, labels.itemSingular],
   );
 
   const handleScanTap = async () => {
@@ -783,13 +786,17 @@ export default function ScanPage({ onNavigate }: ScanPageProps) {
               <span className="scanner-status-dot" aria-hidden="true" />
               <span>{cameraReady ? "Slow wifi · Ready" : "Starting…"}</span>
             </span>
-            <button
-              type="button"
-              className="scanner-nav-btn scanner-nav-browse"
-              onClick={handleOpenGallery}
-            >
-              Browse all
-            </button>
+            {features.gallery ? (
+              <button
+                type="button"
+                className="scanner-nav-btn scanner-nav-browse"
+                onClick={handleOpenGallery}
+              >
+                Browse all
+              </button>
+            ) : (
+              <span aria-hidden="true" />
+            )}
           </header>
         )}
 
@@ -849,7 +856,7 @@ export default function ScanPage({ onNavigate }: ScanPageProps) {
                 <p className={`guide-label${isSoftCrop ? " is-soft-crop" : ""}`}>
                   {isSoftCrop
                     ? "Step closer for a sharper scan"
-                    : "Fit one artwork inside the frame"}
+                    : `Fit one ${labels.itemSingular} inside the frame`}
                 </p>
               </div>
             </>
@@ -860,8 +867,8 @@ export default function ScanPage({ onNavigate }: ScanPageProps) {
           <footer className="scanner-footer">
             <p className="scanner-privacy-line">
               {isOffline
-                ? "You are offline. Reconnect to scan artworks."
-                : "Your photo is only used to find the artwork. It is not saved."}
+                ? `You are offline. Reconnect to scan ${pluralNoun(labels, "artworks")}.`
+                : `Your photo is only used to find the ${labels.itemSingular}. It is not saved.`}
             </p>
 
             <div className="scanner-controls-row">
@@ -904,7 +911,7 @@ export default function ScanPage({ onNavigate }: ScanPageProps) {
               {frozenDataUrl && (
                 <img
                   src={frozenDataUrl}
-                  alt="Captured artwork"
+                  alt={`Captured ${labels.itemSingular}`}
                   className={
                     mode === "matching"
                       ? "frozen-preview"
@@ -935,7 +942,7 @@ export default function ScanPage({ onNavigate }: ScanPageProps) {
                 className="match-sheet-panel"
                 role="dialog"
                 aria-modal="true"
-                aria-label="Artwork match candidates"
+                aria-label={`${capitalised(labels.itemSingular)} match candidates`}
               >
                 <div className="match-sheet-body">
                   {scanError ? (
@@ -947,14 +954,14 @@ export default function ScanPage({ onNavigate }: ScanPageProps) {
                   ) : candidates.length === 0 ? (
                     <div className="match-sheet-header">
                       <h2 className="match-sheet-title">
-                        No matching piece found
+                        No matching {singularNoun(labels, "piece")} found
                       </h2>
                     </div>
                   ) : (
                     <div className="match-sheet-header">
                       <h2 className="match-sheet-title">
                         {scanResult?.confidence === "low"
-                          ? "Couldn’t recognise this print"
+                          ? `Couldn’t recognise this ${singularNoun(labels, "print")}`
                           : "Is it one of these?"}
                       </h2>
                     </div>
@@ -966,15 +973,16 @@ export default function ScanPage({ onNavigate }: ScanPageProps) {
                     candidates.length > 0 &&
                     scanResult?.confidence === "low" && (
                       <p className="sheet-subtitle">
-                        These are only the closest prints in the catalogue. If
-                        yours isn’t here, scan again closer.
+                        These are only the closest {labels.itemPlural} in the
+                        catalogue. If yours isn’t here, scan again closer.
                       </p>
                     )}
 
                   {!scanError && candidates.length === 0 && (
                     <p className="sheet-subtitle">
-                      Try centering one print inside the frame or browse all
-                      prints.
+                      {features.gallery
+                        ? `Try centering one ${singularNoun(labels, "print")} inside the frame or browse all ${labels.itemPlural}.`
+                        : `Try centering one ${singularNoun(labels, "print")} inside the frame.`}
                     </p>
                   )}
 
@@ -1037,13 +1045,15 @@ export default function ScanPage({ onNavigate }: ScanPageProps) {
                           onChange={handleFileChange}
                         />
                       </label>
-                      <button
-                        type="button"
-                        className="btn btn-secondary"
-                        onClick={handleOpenGallery}
-                      >
-                        Browse all
-                      </button>
+                      {features.gallery && (
+                        <button
+                          type="button"
+                          className="btn btn-secondary"
+                          onClick={handleOpenGallery}
+                        >
+                          Browse all
+                        </button>
+                      )}
                     </>
                   ) : (
                     <>
@@ -1059,13 +1069,15 @@ export default function ScanPage({ onNavigate }: ScanPageProps) {
                         />
                         Scan again
                       </button>
-                      <button
-                        type="button"
-                        className="btn btn-secondary"
-                        onClick={handleOpenGallery}
-                      >
-                        Browse all
-                      </button>
+                      {features.gallery && (
+                        <button
+                          type="button"
+                          className="btn btn-secondary"
+                          onClick={handleOpenGallery}
+                        >
+                          Browse all
+                        </button>
+                      )}
                     </>
                   )}
                 </footer>
@@ -1085,21 +1097,25 @@ export default function ScanPage({ onNavigate }: ScanPageProps) {
                 <ArrowLeft size={18} strokeWidth={1.75} aria-hidden="true" />
                 <span>Home</span>
               </button>
-              <button
-                type="button"
-                className="scanner-nav-btn scanner-nav-browse"
-                onClick={handleOpenGallery}
-              >
-                Browse all
-              </button>
+              {features.gallery ? (
+                <button
+                  type="button"
+                  className="scanner-nav-btn scanner-nav-browse"
+                  onClick={handleOpenGallery}
+                >
+                  Browse all
+                </button>
+              ) : (
+                <span aria-hidden="true" />
+              )}
             </div>
 
-            <h1>Scan an artwork</h1>
+            <h1>{labels.scanCta}</h1>
 
             <div className="fallback-card">
               <p className="fallback-text">
                 {cameraMessage ??
-                  "Take a clear photo of one artwork to read its story."}
+                  `Take a clear photo of one ${labels.itemSingular} to read its story.`}
               </p>
 
               <label className="btn fallback-upload-btn btn-block">

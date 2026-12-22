@@ -4,6 +4,11 @@ import App from "../src/App";
 import HomePage from "../src/pages/HomePage";
 import GalleryPage from "../src/pages/GalleryPage";
 import AboutPage from "../src/pages/AboutPage";
+import {
+  DEFAULT_SITE_CONFIG,
+  SiteConfigContext,
+  type SiteConfig,
+} from "../src/siteConfig";
 
 afterEach(() => {
   cleanup();
@@ -61,6 +66,14 @@ describe("HomePage, GalleryPage, and AboutPage", () => {
     render(<HomePage onNavigate={onNavigate} />);
 
     expect(await screen.findByAltText("July")).toBeTruthy();
+    // Default config copy is byte-identical to the pre-P0 hardcoded copy.
+    expect(screen.getByText("Your Name")).toBeTruthy();
+    expect(screen.getByText("Table prints")).toBeTruthy();
+    expect(
+      screen.getByText(
+        "Point your camera at any print on the table to read the story behind it.",
+      ),
+    ).toBeTruthy();
     expect(screen.getByAltText("Geometric Sun")).toBeTruthy();
     expect(screen.getByAltText("Mountain Lake")).toBeTruthy();
 
@@ -134,6 +147,10 @@ describe("HomePage, GalleryPage, and AboutPage", () => {
     expect(await screen.findByText("Geometric Sun")).toBeTruthy();
     expect(screen.queryByText("Big Sky")).toBeNull();
     expect(screen.getByText("1 piece")).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "All prints" })).toBeTruthy();
+    expect(
+      screen.getByPlaceholderText("Search prints by title or series…"),
+    ).toBeTruthy();
 
     fireEvent.click(screen.getByRole("tab", { name: "Skies" }));
     expect(onNavigate).toHaveBeenCalledWith("/gallery?series=skies", {
@@ -143,28 +160,32 @@ describe("HomePage, GalleryPage, and AboutPage", () => {
     expect(screen.queryByText("Geometric Sun")).toBeNull();
   });
 
-  it("renders AboutPage bio and safe links from /api/about", async () => {
-    vi.stubGlobal(
-      "fetch",
-      vi.fn().mockResolvedValue(
-        new Response(
-          JSON.stringify({
-            artistName: "Rachel",
-            exhibitionTitle: "Autumn Booth",
-            bio: "Notes from the studio.",
-            links: [
-              { label: "Instagram", url: "https://instagram.com/rachel" },
-              { label: "Unsafe", url: "javascript:alert(1)" },
-            ],
-          }),
-          { status: 200 },
-        ),
-      ),
+  it("renders AboutPage identity, logo, credit and safe links from site config", async () => {
+    const config: SiteConfig = {
+      ...DEFAULT_SITE_CONFIG,
+      identity: {
+        ...DEFAULT_SITE_CONFIG.identity,
+        displayName: "Rachel",
+        exhibitionTitle: "Autumn Booth",
+        bio: "Notes from the studio.",
+        logoUrl: "/media/branding/logo.webp",
+        links: [
+          { label: "Instagram", url: "https://instagram.com/rachel" },
+          { label: "Unsafe", url: "javascript:alert(1)" },
+        ],
+      },
+    };
+
+    render(
+      <SiteConfigContext.Provider value={config}>
+        <AboutPage onNavigate={vi.fn()} />
+      </SiteConfigContext.Provider>,
     );
 
-    render(<AboutPage onNavigate={vi.fn()} />);
-
     expect(await screen.findByText("Rachel")).toBeTruthy();
+    const logo = screen.getByAltText("Rachel logo") as HTMLImageElement;
+    expect(logo.src).toContain("/media/branding/logo.webp");
+    expect(screen.getByText("Powered by Placard")).toBeTruthy();
     expect(screen.getByText("Autumn Booth")).toBeTruthy();
     expect(screen.getByText("Notes from the studio.")).toBeTruthy();
     const ig = screen.getByRole("link", { name: /instagram/i }) as HTMLAnchorElement;
@@ -177,6 +198,13 @@ describe("HomePage, GalleryPage, and AboutPage", () => {
       "fetch",
       vi.fn().mockImplementation((input: RequestInfo | URL) => {
         const url = String(input);
+        if (url.includes("/api/site")) {
+          return Promise.resolve(
+            new Response(JSON.stringify(DEFAULT_SITE_CONFIG), {
+              status: 200,
+            }),
+          );
+        }
         if (url.includes("/api/artworks/july")) {
           return Promise.resolve(
             new Response(

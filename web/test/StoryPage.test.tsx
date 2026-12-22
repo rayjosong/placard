@@ -2,6 +2,18 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import StoryPage from "../src/pages/StoryPage";
 import * as analytics from "../src/lib/analytics";
+import {
+  DEFAULT_SITE_CONFIG,
+  SiteConfigContext,
+  type SiteConfig,
+} from "../src/siteConfig";
+
+function configWithHowToUse(howToUse: string): SiteConfig {
+  return {
+    ...DEFAULT_SITE_CONFIG,
+    identity: { ...DEFAULT_SITE_CONFIG.identity, howToUse },
+  };
+}
 
 afterEach(() => {
   cleanup();
@@ -104,7 +116,6 @@ describe("StoryPage", () => {
               viewCount: 1,
               scanCount: 0,
             },
-            howToUse: "Frame this print or slip it into a journal.",
           }),
           { status: 200 },
         ),
@@ -140,8 +151,13 @@ describe("StoryPage", () => {
       );
     vi.stubGlobal("fetch", fetchMock);
 
+    const config = configWithHowToUse(
+      "Frame this print or slip it into a journal.",
+    );
     const { rerender } = render(
-      <StoryPage slug="july" onNavigate={vi.fn()} />,
+      <SiteConfigContext.Provider value={config}>
+        <StoryPage slug="july" onNavigate={vi.fn()} />
+      </SiteConfigContext.Provider>,
     );
 
     expect(await screen.findByText("In April 2026...")).toBeTruthy();
@@ -210,7 +226,11 @@ describe("StoryPage", () => {
     ).toBeTruthy();
 
     // Piece without timelapseUrl or referencePhotoUrl shows 5 dashes
-    rerender(<StoryPage slug="geometric-sun" onNavigate={vi.fn()} />);
+    rerender(
+      <SiteConfigContext.Provider value={config}>
+        <StoryPage slug="geometric-sun" onNavigate={vi.fn()} />
+      </SiteConfigContext.Provider>,
+    );
     expect(await screen.findByText("Maze story.")).toBeTruthy();
     expect(screen.queryByText(/3 views/i)).toBeNull();
     expect(document.querySelectorAll(".deck-dash-btn")).toHaveLength(5);
@@ -783,16 +803,23 @@ describe("StoryPage", () => {
               viewCount: 1,
               scanCount: 0,
             },
-            howToUse: "Pin it on a corkboard.",
           }),
           { status: 200 },
         ),
       ),
     );
 
-    render(<StoryPage slug="untitled-sketch" trackView={false} onNavigate={vi.fn()} />);
+    render(
+      <SiteConfigContext.Provider
+        value={configWithHowToUse("Pin it on a corkboard.")}
+      >
+        <StoryPage slug="untitled-sketch" trackView={false} onNavigate={vi.fn()} />
+      </SiteConfigContext.Provider>,
+    );
 
     expect(await screen.findByText("Quick booth studies.")).toBeTruthy();
+    // How-to-use chapter copy comes from site config identity.
+    expect(screen.getByText("Pin it on a corkboard.")).toBeTruthy();
     // Cover -> About the series -> How to use this -> Notes (no empty "The story" slide)
     expect(document.querySelectorAll(".deck-dash-btn")).toHaveLength(4);
     expect(screen.queryByRole("button", { name: /the story/i })).toBeNull();
