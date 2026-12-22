@@ -262,8 +262,14 @@ export function createApp(deps: AppDeps): Hono {
       contentSecurityPolicy: {
         defaultSrc: ["'self'"],
         scriptSrc: ["'self'"],
+        // React attaches handlers via addEventListener; no inline
+        // event-handler attributes are ever legitimate here.
+        scriptSrcAttr: ["'none'"],
         // 'unsafe-inline' covers the server-injected theme <style>
-        // (issue 2) as well as React inline styles.
+        // (issue 2) as well as React inline styles. The injected
+        // values are validated hex colours and contract constants
+        // (themeHead.ts), so this does not widen what stored config
+        // can do; script execution stays 'self'-only.
         styleSrc: ["'self'", "'unsafe-inline'", "https://fonts.googleapis.com"],
         imgSrc: ["'self'", "data:", "blob:"],
         mediaSrc: ["'self'", "blob:", "https:"],
@@ -272,7 +278,26 @@ export function createApp(deps: AppDeps): Hono {
         objectSrc: ["'none'"],
         baseUri: ["'self'"],
         frameAncestors: ["'none'"],
+        frameSrc: ["'none'"],
+        workerSrc: ["'self'"],
+        manifestSrc: ["'self'"],
         formAction: ["'self'"],
+      },
+      // The scanner needs the camera on this origin only; everything
+      // else the app never uses is switched off. Fullscreen and web
+      // share stay available to the story/timelapse views.
+      permissionsPolicy: {
+        camera: ["self"],
+        microphone: [],
+        geolocation: [],
+        payment: [],
+        usb: [],
+        serial: [],
+        bluetooth: [],
+        hid: [],
+        displayCapture: [],
+        fullscreen: ["self"],
+        webShare: ["self"],
       },
       referrerPolicy: "strict-origin-when-cross-origin",
       strictTransportSecurity: "max-age=31536000",

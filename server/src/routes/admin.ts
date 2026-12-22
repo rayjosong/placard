@@ -4,6 +4,7 @@ import path from "node:path";
 import AdmZip from "adm-zip";
 import { parse as parseCsv } from "csv-parse/sync";
 import { Hono } from "hono";
+import { bodyLimit } from "hono/body-limit";
 import {
   clearAdminSessionCookie,
   getClientIp,
@@ -88,6 +89,26 @@ export const MAX_ZIP_ENTRIES = 500;
 export const MAX_ZIP_UNCOMPRESSED_BYTES = 250 * 1024 * 1024;
 export const MAX_LOGO_BYTES = 2 * 1024 * 1024;
 
+/**
+ * Request-body ceilings for the P0 customisation endpoints, enforced
+ * before the body is parsed/buffered. The largest legitimate site or
+ * settings document (2000-char bio, 20 links with 2048-char URLs,
+ * fully \u-escaped) is well under 512 KB; the logo ceiling leaves
+ * room for multipart framing around a 2 MB file.
+ */
+const MAX_SITE_JSON_BYTES = 512 * 1024;
+const MAX_LOGO_BODY_BYTES = MAX_LOGO_BYTES + 128 * 1024;
+
+function siteBodyLimit(maxSize: number) {
+  return bodyLimit({
+    maxSize,
+    onError: (c) => c.json({ error: "Request body too large" }, 413),
+  });
+}
+
+const siteJsonBodyLimit = siteBodyLimit(MAX_SITE_JSON_BYTES);
+const logoBodyLimit = siteBodyLimit(MAX_LOGO_BODY_BYTES);
+
 const SAFE_LOCAL_MEDIA_PATH = /^\/media\/[a-zA-Z0-9._-]+$/;
 
 class ImageTooLargeError extends Error {
@@ -106,9 +127,19 @@ function parseSafeExternalUrl(raw: string): { valid: boolean; value: string | nu
   if (!trimmed) {
     return { valid: true, value: null };
   }
+  // No embedded credentials (they would be stored and served back in
+  // public JSON) and no whitespace/control characters (the URL parser
+  // silently strips tabs/newlines, changing the host it reads).
+  if (/[\s\u0000-\u001f\u007f]/.test(trimmed)) {
+    return { valid: false, value: null };
+  }
   try {
     const parsed = new URL(trimmed);
-    if (parsed.protocol === "http:" || parsed.protocol === "https:") {
+    if (
+      (parsed.protocol === "http:" || parsed.protocol === "https:") &&
+      !parsed.username &&
+      !parsed.password
+    ) {
       return { valid: true, value: trimmed };
     }
     return { valid: false, value: null };
@@ -608,7 +639,7 @@ export function createAdminRoutes(deps: AppDeps): Hono {
     return c.json(readAboutSettings(db));
   });
 
-  router.patch("/api/admin/settings", adminAuth, async (c) => {
+  router.patch("/api/admin/settings", adminAuth, siteJsonBodyLimit, async (c) => {
     let body: Record<string, unknown>;
     try {
       body = (await c.req.json()) as Record<string, unknown>;
@@ -619,9 +650,34 @@ export function createAdminRoutes(deps: AppDeps): Hono {
     const current = readAboutSettings(db);
     const nextLinks: AboutLink[] = [];
 
+    // The shim writes the same identity document as PATCH
+    // /api/admin/site, so supplied fields get the same length caps;
+    // without them this route bypassed every site_config limit.
+    // Only supplied fields are checked, so a legacy over-cap stored
+    // value does not block unrelated edits. Lenient type handling
+    // (non-strings fall back to current) is unchanged.
+    const fieldCaps = {
+      artistName: 80,
+      exhibitionTitle: 80,
+      bio: 2000,
+      howToUse: 500,
+    } as const;
+    for (const [field, cap] of Object.entries(fieldCaps)) {
+      const value = body[field];
+      if (typeof value === "string" && value.trim().length > cap) {
+        return c.json(
+          { error: `${field} must be at most ${cap} characters` },
+          400
+        );
+      }
+    }
+
     if (body.links !== undefined) {
       if (!Array.isArray(body.links)) {
         return c.json({ error: "links must be an array" }, 400);
+      }
+      if (body.links.length > 20) {
+        return c.json({ error: "links must contain at most 20 links" }, 400);
       }
       for (const item of body.links) {
         if (typeof item !== "object" || item === null) {
@@ -631,10 +687,22 @@ export function createAdminRoutes(deps: AppDeps): Hono {
         const label = typeof rec.label === "string" ? rec.label.trim() : "";
         const rawUrl = typeof rec.url === "string" ? rec.url.trim() : "";
         if (!label || !rawUrl) continue;
+        if (label.length > 60) {
+          return c.json(
+            { error: "links label must be at most 60 characters" },
+            400
+          );
+        }
+        if (rawUrl.length > 2048) {
+          return c.json(
+            { error: "links url must be at most 2048 characters" },
+            400
+          );
+        }
         const parsed = parseSafeExternalUrl(rawUrl);
         if (!parsed.valid || !parsed.value) {
           return c.json(
-            { error: `Link "${label}" must have a valid http:// or https:// URL` },
+            { error: `links entry "${label}" must have a valid http:// or https:// URL` },
             400
           );
         }
@@ -669,7 +737,7 @@ export function createAdminRoutes(deps: AppDeps): Hono {
   });
 
   // Site config (P0): partial document, deep merge, validate, persist.
-  router.patch("/api/admin/site", adminAuth, async (c) => {
+  router.patch("/api/admin/site", adminAuth, siteJsonBodyLimit, async (c) => {
     let body: unknown;
     try {
       body = await c.req.json();
@@ -686,7 +754,7 @@ export function createAdminRoutes(deps: AppDeps): Hono {
     }
   });
 
-  router.post("/api/admin/site/logo", adminAuth, async (c) => {
+  router.post("/api/admin/site/logo", adminAuth, logoBodyLimit, async (c) => {
     let body: Record<string, string | File | (string | File)[]>;
     try {
       body = await c.req.parseBody();

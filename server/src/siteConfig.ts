@@ -118,15 +118,48 @@ export function normalizeHexColor(raw: unknown): string | null {
   return `#${hex}`;
 }
 
+/**
+ * A link URL is only honoured when it is an absolute http(s) URL with
+ * no embedded credentials and no whitespace/control characters (the URL
+ * parser silently strips tabs/newlines, so "https://exa\tmple.com"
+ * would otherwise be stored in a form other consumers may read
+ * differently). Shared by the write path and every read path.
+ */
+function isSafeLinkUrl(url: string): boolean {
+  if (/[\s\u0000-\u001f\u007f]/.test(url)) return false;
+  let parsed: URL;
+  try {
+    parsed = new URL(url);
+  } catch {
+    return false;
+  }
+  if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+    return false;
+  }
+  return !parsed.username && !parsed.password;
+}
+
+/**
+ * Read-path link sanitisation: stored, legacy and env-seeded links get
+ * the same scheme/credential rules as the PATCH write path, so a
+ * hand-edited or pre-P0 document can never surface a javascript:/data:
+ * href through /api/site or /api/about. Count is capped at the
+ * write-path maximum; label/url lengths are left alone so legacy
+ * values survive a round-trip.
+ */
 function sanitizeLinks(raw: unknown): Array<{ label: string; url: string }> {
   if (!Array.isArray(raw)) return [];
   const links: Array<{ label: string; url: string }> = [];
   for (const item of raw) {
+    if (links.length >= MAX_LINKS) break;
     if (!isPlainObject(item)) continue;
     if (typeof item.label !== "string" || typeof item.url !== "string") {
       continue;
     }
-    links.push({ label: item.label, url: item.url });
+    const label = item.label.trim();
+    const url = item.url.trim();
+    if (!label || !isSafeLinkUrl(url)) continue;
+    links.push({ label, url });
   }
   return links;
 }
@@ -262,13 +295,14 @@ function synthesizeIdentity(db: Database.Database): SiteConfig["identity"] {
     }
   }
 
-  const links: Array<{ label: string; url: string }> = [];
-  if (envTrimmed("ARTIST_INSTAGRAM")) {
-    links.push({ label: "Instagram", url: envTrimmed("ARTIST_INSTAGRAM") });
-  }
-  if (envTrimmed("ARTIST_WEBSITE")) {
-    links.push({ label: "Website", url: envTrimmed("ARTIST_WEBSITE") });
-  }
+  const links = sanitizeLinks([
+    ...(envTrimmed("ARTIST_INSTAGRAM")
+      ? [{ label: "Instagram", url: envTrimmed("ARTIST_INSTAGRAM") }]
+      : []),
+    ...(envTrimmed("ARTIST_WEBSITE")
+      ? [{ label: "Website", url: envTrimmed("ARTIST_WEBSITE") }]
+      : []),
+  ]);
 
   return {
     displayName: envTrimmed("ARTIST_NAME") || defaults.displayName,
@@ -454,13 +488,7 @@ function validateLinks(value: unknown): Array<{ label: string; url: string }> {
       fail(`${path}.label must not be empty`);
     }
     const url = validateStringField(item.url, `${path}.url`, MAX_LINK_URL_LENGTH);
-    let parsed: URL;
-    try {
-      parsed = new URL(url);
-    } catch {
-      fail(`${path}.url must be a valid http:// or https:// URL`);
-    }
-    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+    if (!isSafeLinkUrl(url)) {
       fail(`${path}.url must be a valid http:// or https:// URL`);
     }
     return { label, url };

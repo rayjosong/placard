@@ -57,6 +57,9 @@ async function loadQrCode(): Promise<QrCodeModule> {
 function validateUrl(raw: string): { ok: true; url: string } | { ok: false; message: string } {
   const trimmed = raw.trim();
   if (!trimmed) return { ok: false, message: "Enter the public URL visitors should land on." };
+  if (trimmed.length > 2048) {
+    return { ok: false, message: "That URL is too long for a printed sign. Use the short public address instead." };
+  }
   let parsed: URL;
   try {
     parsed = new URL(trimmed);
@@ -69,6 +72,12 @@ function validateUrl(raw: string): { ok: true; url: string } | { ok: false; mess
   if (!parsed.hostname) {
     return { ok: false, message: "The URL needs a host name, for example https://your-site.example." };
   }
+  if (parsed.username || parsed.password) {
+    // The printed fallback hides userinfo (host only), so a
+    // credentialed URL would leak the password to every scanner
+    // while looking clean on the sign.
+    return { ok: false, message: "Remove the username and password from the URL. Anyone who scans the sign could read them." };
+  }
   return { ok: true, url: parsed.toString() };
 }
 
@@ -76,7 +85,9 @@ function displayUrl(url: string): string {
   try {
     const parsed = new URL(url);
     const path = parsed.pathname === "/" ? "" : parsed.pathname;
-    return `${parsed.host}${path}`;
+    // Include query/fragment so the typed fallback lands where the
+    // QR code does.
+    return `${parsed.host}${path}${parsed.search}${parsed.hash}`;
   } catch {
     return url;
   }
