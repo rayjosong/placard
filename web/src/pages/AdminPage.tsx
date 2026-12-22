@@ -2,8 +2,8 @@ import { useCallback, useEffect, useState } from "react";
 import {
   BarChart3,
   Camera,
-  FileText,
   Images,
+  Palette,
   LogOut,
   ScanSearch,
   Upload,
@@ -17,7 +17,7 @@ import {
   type AdminArtwork,
   type AdminSeries,
 } from "../api";
-import AboutTab from "../components/admin/AboutTab";
+import CustomizeTab from "../components/admin/CustomizeTab";
 import ArtworksTab from "../components/admin/ArtworksTab";
 import BulkUploadTab from "../components/admin/BulkUploadTab";
 import StatsTab from "../components/admin/StatsTab";
@@ -35,7 +35,7 @@ interface AdminPageProps {
   ) => void;
 }
 
-type AdminTab = "artworks" | "bulk" | "stats" | "about";
+type AdminTab = "artworks" | "bulk" | "stats" | "customize";
 
 const TAB_META: Record<
   AdminTab,
@@ -56,10 +56,10 @@ const TAB_META: Record<
     title: "Stats and indexing",
     description: "Embedding provider, index health and booth analytics",
   },
-  about: {
-    label: "About Page",
-    title: "About page",
-    description: "Artist name, bio and links shown to visitors",
+  customize: {
+    label: "Customize",
+    title: "Customize",
+    description: "Identity, theme, labels and features for your public site",
   },
 };
 
@@ -86,6 +86,22 @@ export default function AdminPage({ onNavigate }: AdminPageProps) {
   const [loginError, setLoginError] = useState<string | null>(null);
 
   const [activeTab, setActiveTab] = useState<AdminTab>("artworks");
+  const [customizeDirty, setCustomizeDirty] = useState(false);
+
+  const switchTab = useCallback(
+    (tab: AdminTab) => {
+      if (tab === activeTab) return;
+      if (
+        activeTab === "customize" &&
+        customizeDirty &&
+        !window.confirm("Discard unsaved Customize changes?")
+      ) {
+        return;
+      }
+      setActiveTab(tab);
+    },
+    [activeTab, customizeDirty],
+  );
   const [artworks, setArtworks] = useState<AdminArtwork[]>([]);
   const [seriesList, setSeriesList] = useState<AdminSeries[]>([]);
   const [activeProvider, setActiveProvider] = useState("");
@@ -260,8 +276,8 @@ export default function AdminPage({ onNavigate }: AdminPageProps) {
       icon: <BarChart3 size={16} strokeWidth={1.75} aria-hidden="true" />,
     },
     {
-      tab: "about",
-      icon: <FileText size={16} strokeWidth={1.75} aria-hidden="true" />,
+      tab: "customize",
+      icon: <Palette size={16} strokeWidth={1.75} aria-hidden="true" />,
     },
   ];
 
@@ -279,7 +295,7 @@ export default function AdminPage({ onNavigate }: AdminPageProps) {
                 type="button"
                 className={`admin-nav-item${activeTab === tab ? " is-active" : ""}`}
                 aria-current={activeTab === tab ? "page" : undefined}
-                onClick={() => setActiveTab(tab)}
+                onClick={() => switchTab(tab)}
               >
                 {icon}
                 {TAB_META[tab].label}
@@ -372,10 +388,11 @@ export default function AdminPage({ onNavigate }: AdminPageProps) {
               />
             )}
 
-            {activeTab === "about" && (
-              <AboutTab
+            {activeTab === "customize" && (
+              <CustomizeTab
                 onNavigate={onNavigate}
                 onUnauthorized={handleUnauthorized}
+                onDirtyChange={setCustomizeDirty}
               />
             )}
           </div>

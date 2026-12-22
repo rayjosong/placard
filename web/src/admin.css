@@ -1742,3 +1742,364 @@
     flex-wrap: wrap;
   }
 }
+
+/* ---------- Customize tab ---------- */
+
+.admin-page .alert-warn {
+  background: var(--a-warn-bg);
+  border-color: #fedf89;
+  color: var(--a-warn);
+}
+
+.admin-page .customize-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 390px;
+  gap: 24px;
+  align-items: start;
+}
+
+.admin-page .customize-form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+.admin-page .customize-form h2 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.admin-page .customize-savebar {
+  position: sticky;
+  bottom: 16px;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 16px;
+  background: rgba(255, 255, 255, 0.94);
+  border: 1px solid var(--a-border);
+  border-radius: var(--a-radius);
+  box-shadow: 0 8px 24px rgba(16, 24, 40, 0.12);
+  backdrop-filter: blur(8px);
+}
+
+.admin-page .customize-savebar-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+/* Logo */
+.admin-page .customize-logo-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.admin-page .customize-logo-preview {
+  width: 64px;
+  height: 64px;
+  object-fit: contain;
+  padding: 6px;
+  border: 1px solid var(--a-border);
+  border-radius: 10px;
+  background: var(--a-surface-muted);
+}
+
+.admin-page .customize-logo-empty {
+  width: 64px;
+  height: 64px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px dashed var(--a-border-strong);
+  border-radius: 10px;
+  background: var(--a-surface-muted);
+  color: var(--a-muted);
+}
+
+.admin-page .customize-logo-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+}
+
+/* Theme presets: whole card is the tap target */
+.admin-page .customize-presets {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.admin-page .customize-preset {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 12px;
+  border: 1px solid var(--a-border);
+  border-radius: 10px;
+  background: var(--a-surface);
+  color: var(--a-text);
+  font-family: var(--a-font);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 120ms ease-out, background-color 120ms ease-out;
+}
+
+.admin-page .customize-preset:hover {
+  border-color: var(--a-border-strong);
+  background: var(--a-surface-muted);
+}
+
+.admin-page .customize-preset.is-active {
+  border-color: var(--a-text);
+  box-shadow: inset 0 0 0 1px var(--a-text);
+}
+
+.admin-page .customize-preset-swatches {
+  display: flex;
+  gap: 4px;
+}
+
+.admin-page .customize-preset-swatches span {
+  width: 18px;
+  height: 18px;
+  border: 1px solid var(--a-border);
+  border-radius: 5px;
+}
+
+.admin-page .customize-preset-name {
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.admin-page .customize-preset-desc {
+  font-size: 12px;
+  line-height: 1.35;
+  color: var(--a-muted);
+}
+
+/* Colour fields */
+.admin-page .customize-color-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.admin-page .customize-swatch {
+  flex-shrink: 0;
+  width: 42px;
+  height: 38px;
+  padding: 3px;
+  border: 1px solid var(--a-border-strong);
+  border-radius: var(--a-radius-control);
+  background: var(--a-surface);
+  cursor: pointer;
+}
+
+.admin-page .customize-hex {
+  flex: 1;
+  min-width: 0;
+  font-family: var(--font-mono);
+  font-size: 13px;
+}
+
+.admin-page .customize-warning {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--a-warn);
+}
+
+.admin-page .customize-warning-list {
+  margin: 0;
+  padding-left: 18px;
+}
+
+/* Feature toggles */
+.admin-page .customize-toggles {
+  display: flex;
+  flex-direction: column;
+}
+
+.admin-page .customize-toggle {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 2px;
+  border-top: 1px solid var(--a-border);
+  cursor: pointer;
+}
+
+.admin-page .customize-toggle:first-child {
+  border-top: 0;
+  padding-top: 2px;
+}
+
+.admin-page .customize-toggle input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  margin-top: 2px;
+  accent-color: var(--a-accent);
+  cursor: pointer;
+}
+
+.admin-page .customize-toggle-text {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--a-text);
+}
+
+/* Live preview: phone-width Home with draft theme variables.
+   The wrapper carries themeCssVars inline; rules below undo the admin
+   console overrides (.btn, .muted-text, ...) inside the preview so it
+   renders like the public paper surface, not the graphite admin. */
+.admin-page .customize-preview-pane {
+  position: sticky;
+  top: 84px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.admin-page .customize-preview-head {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.admin-page .customize-preview-head h2 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.admin-page .customize-preview {
+  width: 100%;
+  max-width: 390px;
+  margin: 0 auto;
+  border: 1px solid var(--a-border-strong);
+  border-radius: 18px;
+  overflow: hidden;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-sans);
+  box-shadow: 0 12px 32px rgba(16, 24, 40, 0.14);
+}
+
+.admin-page .customize-preview .home-page {
+  width: 100%;
+  max-width: none;
+  height: 640px;
+  max-height: 640px;
+  margin: 0;
+  padding: 14px 16px 18px;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-sans);
+  font-size: 16px;
+}
+
+.admin-page .customize-preview .muted-text {
+  color: var(--muted);
+}
+
+.admin-page .customize-preview .mono-meta {
+  color: var(--muted);
+}
+
+.admin-page .customize-preview .btn {
+  min-height: 50px;
+  padding: 12px 16px;
+  border-radius: var(--radius-control);
+  border: 1px solid color-mix(in srgb, var(--ink) 20%, transparent);
+  background: var(--surface);
+  color: var(--text);
+  font-family: var(--font-sans);
+  font-size: 16px;
+  line-height: 20px;
+  font-weight: 600;
+  box-shadow: none;
+}
+
+.admin-page .customize-preview .btn:hover:not(:disabled) {
+  background: var(--surface);
+}
+
+.admin-page .customize-preview .btn-primary {
+  background: var(--btn-primary-bg);
+  border-color: var(--btn-primary-bg);
+  color: var(--btn-primary-text);
+}
+
+.admin-page .customize-preview .btn-primary:hover:not(:disabled) {
+  background: var(--btn-primary-bg);
+}
+
+.admin-page .customize-preview .btn-ghost {
+  background: transparent;
+  border-color: transparent;
+  color: var(--text-secondary);
+}
+
+.admin-page .customize-preview .btn-ghost:hover:not(:disabled) {
+  background: var(--surface-raised);
+  color: var(--text);
+}
+
+.admin-page .customize-preview .btn-link {
+  min-height: 44px;
+  padding: 4px 6px;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--ink);
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.admin-page .customize-preview .btn-link:hover {
+  background: var(--surface-raised);
+  color: var(--ink);
+}
+
+@media (max-width: 1180px) {
+  .admin-page .customize-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .admin-page .customize-preview-pane {
+    position: static;
+    order: -1;
+  }
+
+  .admin-page .customize-preview .home-page {
+    height: 560px;
+    max-height: 560px;
+  }
+}
+
+@media (max-width: 600px) {
+  .admin-page .customize-presets {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .admin-page .customize-preset {
+    transition: none;
+  }
+}
