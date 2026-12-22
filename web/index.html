@@ -1,6 +1,13 @@
 <!doctype html>
 <html lang="en">
   <head>
+    <!--
+      Document head defaults. In production the server rewrites title,
+      meta/OG tags, theme-color, favicon, the fonts stylesheet and an
+      inline theme <style> from site_config on every request
+      (server/src/themeHead.ts). The values below are what the Vite dev
+      server shows before that rewrite exists.
+    -->
     <meta charset="UTF-8" />
     <meta
       name="viewport"
@@ -27,6 +34,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
+      id="placard-fonts"
       href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,500;1,8..60,400&display=swap"
       rel="stylesheet"
     />
