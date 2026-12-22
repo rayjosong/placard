@@ -143,10 +143,11 @@ describe("CustomizeTab", () => {
       (screen.getByRole("checkbox", { name: /gallery.*browse-all/i }) as HTMLInputElement).checked,
     ).toBe(true);
 
-    // Live preview pane renders Home at phone width
+    // Live preview pane renders Home at phone width, driven by the draft
+    // config (loaded scanCta is "Scan a print", not the default).
     expect(screen.getByLabelText(/live preview/i)).toBeTruthy();
     expect(
-      screen.getByRole("button", { name: /scan an artwork/i }),
+      screen.getByRole("button", { name: /scan a print/i }),
     ).toBeTruthy();
     expect(screen.getByTestId("qr-sign-slot")).toBeTruthy();
     expect(screen.getByText(/all changes saved/i)).toBeTruthy();

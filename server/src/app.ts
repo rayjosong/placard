@@ -290,13 +290,13 @@ export function createApp(deps: AppDeps): Hono {
 
   // Generated from site_config; registered before static serving so it
   // wins over any stale manifest.webmanifest left in the web dist.
-  // Cache policy matches the previous static file (public, 1 day) with
-  // an ETag for cheap revalidation after expiry.
+  // no-cache + ETag: name/colours must follow config edits immediately,
+  // revalidation is cheap.
   app.get("/manifest.webmanifest", (c) => {
     const body = `${JSON.stringify(buildWebManifest(loadSiteConfig()), null, 2)}\n`;
     const etag = computeBodyEtag(body);
     const headers: Record<string, string> = {
-      "Cache-Control": "public, max-age=86400",
+      "Cache-Control": "no-cache",
       ETag: etag,
     };
     if (matchesIfNoneMatch(c.req.header("if-none-match"), etag)) {

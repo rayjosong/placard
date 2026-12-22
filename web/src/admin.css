@@ -2013,6 +2013,46 @@
   font-size: 16px;
 }
 
+/* The public Home layout switches to a landscape two-column grid at
+   desktop widths; inside the phone-width preview it must stay the
+   single-column phone layout regardless of the admin viewport. */
+.admin-page .customize-preview .home-main {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  flex: 1;
+  min-height: 0;
+  justify-content: space-between;
+}
+
+.admin-page .customize-preview .home-collage {
+  flex: 1;
+  min-height: 230px;
+  max-height: 400px;
+  margin: 4px 0;
+}
+
+.admin-page .customize-preview .home-mat-back-left,
+.admin-page .customize-preview .home-mat-back-right {
+  width: clamp(124px, 35%, 152px);
+}
+
+.admin-page .customize-preview .home-mat-hero {
+  width: clamp(188px, 58%, 224px);
+}
+
+.admin-page .customize-preview .home-intro {
+  font-size: 17px;
+  max-width: 34ch;
+  align-self: center;
+}
+
+.admin-page .customize-preview .home-actions {
+  width: 100%;
+  max-width: none;
+  align-self: stretch;
+}
+
 .admin-page .customize-preview .muted-text {
   color: var(--muted);
 }
