@@ -1,0 +1,181 @@
+/**
+ * Frozen P0 site_config contract (coordinator-owned, shared by parallel
+ * issue branches). Schema source: placard-p0-spec.md. Do not diverge;
+ * report flaws to the coordinator instead of improvising.
+ */
+
+export interface SiteIdentity {
+  displayName: string;
+  exhibitionTitle: string;
+  tagline: string;
+  bio: string;
+  howToUse: string;
+  logoUrl: string | null;
+  links: Array<{ label: string; url: string }>;
+}
+
+export type ThemePreset = "paper" | "gallery" | "darkroom" | "custom";
+export type FontPair = "jakarta-serif" | "inter-serif" | "fraunces-sans";
+export type RadiusStyle = "sharp" | "soft" | "round";
+
+export interface SiteTheme {
+  preset: ThemePreset;
+  colors: {
+    background: string;
+    surface: string;
+    ink: string;
+    accent: string;
+  };
+  fontPair: FontPair;
+  radius: RadiusStyle;
+}
+
+export interface SiteLabels {
+  itemSingular: string;
+  itemPlural: string;
+  homeMeta: string;
+  homeIntro: string;
+  scanCta: string;
+  browseCta: string;
+  galleryTitle: string;
+  storyLabel: string;
+  seriesLabel: string;
+}
+
+export interface SiteFeatures {
+  gallery: boolean;
+  about: boolean;
+  share: boolean;
+  placardCredit: boolean;
+}
+
+export interface SiteConfig {
+  version: 1;
+  identity: SiteIdentity;
+  theme: SiteTheme;
+  labels: SiteLabels;
+  features: SiteFeatures;
+}
+
+/** Partial document accepted by PATCH /api/admin/site (deep-merged). */
+export type SiteConfigPatch = {
+  identity?: Partial<SiteIdentity>;
+  theme?: Partial<Omit<SiteTheme, "colors">> & {
+    colors?: Partial<SiteTheme["colors"]>;
+  };
+  labels?: Partial<SiteLabels>;
+  features?: Partial<SiteFeatures>;
+};
+
+/** PATCH /api/admin/site and logo endpoints return this shape. */
+export interface SiteConfigResponse {
+  config: SiteConfig;
+  warnings: string[];
+}
+
+export const DEFAULT_SITE_CONFIG: SiteConfig = {
+  version: 1,
+  identity: {
+    displayName: "Your Name",
+    exhibitionTitle: "Exhibition",
+    tagline: "",
+    bio: "Every piece on display carries a small story. Scan any work or browse the archive to read along.",
+    howToUse:
+      "Scan any piece to read its story. Save the page or scan again later to revisit it.",
+    logoUrl: null,
+    links: [],
+  },
+  theme: {
+    preset: "paper",
+    colors: {
+      background: "#faf7f0",
+      surface: "#ffffff",
+      ink: "#1c1917",
+      accent: "#c73e2c",
+    },
+    fontPair: "jakarta-serif",
+    radius: "sharp",
+  },
+  labels: {
+    itemSingular: "artwork",
+    itemPlural: "prints",
+    homeMeta: "Table prints",
+    homeIntro:
+      "Point your camera at any print on the table to read the story behind it.",
+    scanCta: "Scan an artwork",
+    browseCta: "Browse all prints",
+    galleryTitle: "All prints",
+    storyLabel: "The story",
+    seriesLabel: "About the series",
+  },
+  features: {
+    gallery: true,
+    about: true,
+    share: true,
+    placardCredit: true,
+  },
+};
+
+export const THEME_PRESETS: Record<
+  Exclude<ThemePreset, "custom">,
+  SiteTheme["colors"]
+> = {
+  paper: {
+    background: "#faf7f0",
+    surface: "#ffffff",
+    ink: "#1c1917",
+    accent: "#c73e2c",
+  },
+  gallery: {
+    background: "#ffffff",
+    surface: "#fafafa",
+    ink: "#111111",
+    accent: "#111111",
+  },
+  darkroom: {
+    background: "#1c1917",
+    surface: "#26221f",
+    ink: "#faf7f0",
+    accent: "#d9a441",
+  },
+};
+
+export interface FontPairDef {
+  sans: string;
+  serif: string;
+  mono: string;
+  googleFontsUrl: string;
+}
+
+export const FONT_PAIRS: Record<FontPair, FontPairDef> = {
+  "jakarta-serif": {
+    sans: '"Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
+    serif: '"Source Serif 4", Georgia, "Times New Roman", serif',
+    mono: '"IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace',
+    googleFontsUrl:
+      "https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,500;1,8..60,400&display=swap",
+  },
+  "inter-serif": {
+    sans: '"Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
+    serif: '"Source Serif 4", Georgia, "Times New Roman", serif',
+    mono: '"IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace',
+    googleFontsUrl:
+      "https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Inter:wght@400;500;600;700&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,500;1,8..60,400&display=swap",
+  },
+  "fraunces-sans": {
+    sans: '"Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
+    serif: '"Fraunces", Georgia, "Times New Roman", serif',
+    mono: '"IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace',
+    googleFontsUrl:
+      "https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,500;1,9..144,400&family=IBM+Plex+Mono:wght@400;500&family=Inter:wght@400;500;600;700&display=swap",
+  },
+};
+
+export const RADIUS_STYLES: Record<
+  RadiusStyle,
+  { card: string; control: string; chip: string; inner: string }
+> = {
+  sharp: { card: "0px", control: "4px", chip: "2px", inner: "0px" },
+  soft: { card: "12px", control: "8px", chip: "6px", inner: "8px" },
+  round: { card: "20px", control: "12px", chip: "999px", inner: "12px" },
+};

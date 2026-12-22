@@ -1,3 +1,4 @@
+import crypto from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { Hono } from "hono";
@@ -41,6 +42,7 @@ import { logStructured } from "../logger.js";
 import type { EmbedPipelineResult } from "../pipeline/orchestrator.js";
 import { isEmbeddingProviderError } from "../providers/errors.js";
 import type { TieBreakerCandidate } from "../providers/types.js";
+import { readSiteConfig } from "../siteConfig.js";
 
 const MAX_SCAN_IMAGE_BYTES = 4 * 1024 * 1024; // 4 MB
 
@@ -181,6 +183,76 @@ export function createPublicRoutes(deps: AppDeps): Hono {
 
   router.get("/api/about", (c) => {
     return c.json(readAboutSettings(db));
+  });
+
+  // Full site config document (P0). no-cache + ETag so phones revalidate
+  // cheaply and pick up admin changes on the next load.
+  router.get("/api/site", (c) => {
+    const body = JSON.stringify(readSiteConfig(db));
+    const etag = `"${crypto.createHash("sha256").update(body).digest("hex")}"`;
+    const headers = {
+      "Cache-Control": "no-cache",
+      ETag: etag,
+    };
+    const ifNoneMatch = c.req.header("if-none-match");
+    if (ifNoneMatch) {
+      const matches = ifNoneMatch
+        .split(",")
+        .map((part) => part.trim().replace(/^W\//, ""))
+        .some((part) => part === "*" || part === etag);
+      if (matches) {
+        return c.body(null, 304, headers);
+      }
+    }
+    return c.body(body, 200, {
+      ...headers,
+      "Content-Type": "application/json; charset=utf-8",
+    });
+  });
+
+  // Branding uploads (site logo) live under uploads/branding/. The media
+  // route in app.ts only serves single-segment filenames, so branding files
+  // get this sibling route under the same /media/ prefix. The filename is
+  // server-generated; anything with separators or traversal is rejected.
+  router.get("/media/branding/:filename", async (c) => {
+    const filename = c.req.param("filename");
+    if (
+      !filename ||
+      !/^[a-zA-Z0-9._-]+$/.test(filename) ||
+      filename.includes("..")
+    ) {
+      return c.json({ error: "Invalid filename" }, 400);
+    }
+    const brandingRoot = path.resolve(config.uploadsDir, "branding");
+    const resolved = path.resolve(brandingRoot, filename);
+    if (!resolved.startsWith(brandingRoot + path.sep)) {
+      return c.json({ error: "Invalid path" }, 400);
+    }
+    const mimeTypes: Record<string, string> = {
+      ".png": "image/png",
+      ".jpg": "image/jpeg",
+      ".jpeg": "image/jpeg",
+      ".webp": "image/webp",
+    };
+    const contentType = mimeTypes[path.extname(filename).toLowerCase()];
+    if (!contentType) {
+      return c.json({ error: "Not found" }, 404);
+    }
+    try {
+      const stat = await fs.stat(resolved);
+      if (!stat.isFile()) {
+        return c.json({ error: "Not found" }, 404);
+      }
+      const data = await fs.readFile(resolved);
+      return c.body(new Uint8Array(data), 200, {
+        "Content-Type": contentType,
+        "Content-Length": String(data.length),
+        // Random filename per upload, so the bytes never change in place.
+        "Cache-Control": "public, max-age=31536000, immutable",
+      });
+    } catch {
+      return c.json({ error: "Not found" }, 404);
+    }
   });
 
   router.post("/api/scan", async (c) => {

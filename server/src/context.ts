@@ -7,6 +7,7 @@ import {
   type SeriesRow,
 } from "./db.js";
 import type { EmbeddingOrchestrator } from "./pipeline/orchestrator.js";
+import { aboutFromSiteConfig, readSiteConfig } from "./siteConfig.js";
 import type { EmbeddingProvider, TieBreakerProvider } from "./providers/types.js";
 import type { VectorIndex } from "./vectorIndex.js";
 
@@ -97,71 +98,14 @@ export function readExhibitionStartAt(db: Database.Database): string | null {
   return Number.isNaN(ms) ? null : new Date(ms).toISOString();
 }
 
+/**
+ * Legacy About settings, kept as a compatibility shim over the identity
+ * subset of the site config (P0 issue 1). Resolution — stored site_config,
+ * else legacy `about` document plus env fallbacks, else defaults — lives in
+ * readSiteConfig; writes through either path persist both documents.
+ */
 export function readAboutSettings(db: Database.Database): AboutSettings {
-  const raw = getSiteSetting(db, "about");
-  if (raw) {
-    try {
-      const parsed = JSON.parse(raw) as Partial<AboutSettings>;
-      return {
-        artistName:
-          typeof parsed.artistName === "string" && parsed.artistName.trim()
-            ? parsed.artistName
-            : process.env.ARTIST_NAME?.trim() || DEFAULT_ABOUT_SETTINGS.artistName,
-        exhibitionTitle:
-          typeof parsed.exhibitionTitle === "string" &&
-          parsed.exhibitionTitle.trim()
-            ? parsed.exhibitionTitle
-            : process.env.EXHIBITION_TITLE?.trim() ||
-              DEFAULT_ABOUT_SETTINGS.exhibitionTitle,
-        bio:
-          typeof parsed.bio === "string" && parsed.bio.trim()
-            ? parsed.bio
-            : process.env.ARTIST_BIO?.trim() || DEFAULT_ABOUT_SETTINGS.bio,
-        howToUse:
-          typeof parsed.howToUse === "string"
-            ? parsed.howToUse
-            : process.env.HOW_TO_USE_TEXT?.trim() ||
-              DEFAULT_ABOUT_SETTINGS.howToUse,
-        links: Array.isArray(parsed.links)
-          ? parsed.links.filter(
-              (l): l is AboutLink =>
-                typeof l === "object" &&
-                l !== null &&
-                typeof l.label === "string" &&
-                typeof l.url === "string"
-            )
-          : [],
-      };
-    } catch {
-      // Fall through to env/default
-    }
-  }
-
-  const envLinks: AboutLink[] = [];
-  if (process.env.ARTIST_INSTAGRAM?.trim()) {
-    envLinks.push({
-      label: "Instagram",
-      url: process.env.ARTIST_INSTAGRAM.trim(),
-    });
-  }
-  if (process.env.ARTIST_WEBSITE?.trim()) {
-    envLinks.push({
-      label: "Website",
-      url: process.env.ARTIST_WEBSITE.trim(),
-    });
-  }
-
-  return {
-    artistName:
-      process.env.ARTIST_NAME?.trim() || DEFAULT_ABOUT_SETTINGS.artistName,
-    exhibitionTitle:
-      process.env.EXHIBITION_TITLE?.trim() ||
-      DEFAULT_ABOUT_SETTINGS.exhibitionTitle,
-    bio: process.env.ARTIST_BIO?.trim() || DEFAULT_ABOUT_SETTINGS.bio,
-    howToUse:
-      process.env.HOW_TO_USE_TEXT?.trim() || DEFAULT_ABOUT_SETTINGS.howToUse,
-    links: envLinks,
-  };
+  return aboutFromSiteConfig(readSiteConfig(db));
 }
 
 export function makeTeaser(story: string, maxLen = 140): string {
