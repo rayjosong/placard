@@ -1,0 +1,373 @@
+/*
+ * QR sign (Placard P0, issue 5).
+ * Controls follow the admin graphite console; the sheet itself is a physical
+ * print artefact and takes its paper, ink and single accent from the saved
+ * theme via --qr-sign-* variables set inline by the component.
+ * Sheet type is sized in cqw (1% of sheet width) so the preview, the A5
+ * print sheet and the A4 print sheet are the same design at three scales.
+ */
+
+.qr-sign {
+  display: grid;
+  gap: 16px;
+  color: var(--a-text, #18181b);
+  font-family: var(
+    --a-font,
+    -apple-system,
+    BlinkMacSystemFont,
+    "Segoe UI",
+    Roboto,
+    "Helvetica Neue",
+    Arial,
+    sans-serif
+  );
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.qr-sign-header h3 {
+  margin: 0 0 4px;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.qr-sign-header p {
+  margin: 0;
+  max-width: 56ch;
+  color: var(--a-muted, #71717a);
+  font-size: 13px;
+}
+
+.qr-sign-controls {
+  display: grid;
+  gap: 14px;
+  max-width: 520px;
+}
+
+.qr-sign-field {
+  display: grid;
+  gap: 6px;
+}
+
+.qr-sign-field label,
+.qr-sign-field-label {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--a-text-secondary, #3f3f46);
+}
+
+.qr-sign-field input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 9px 11px;
+  border: 1px solid var(--a-border-strong, #d4d4d8);
+  border-radius: var(--a-radius-control, 8px);
+  background: var(--a-surface, #ffffff);
+  color: inherit;
+  font: inherit;
+  font-size: 14px;
+}
+
+.qr-sign-field input:focus {
+  outline: 2px solid var(--a-accent, #0f766e);
+  outline-offset: 1px;
+  border-color: transparent;
+}
+
+.qr-sign-field input[aria-invalid="true"] {
+  border-color: var(--a-danger, #b42318);
+}
+
+.qr-sign-hint {
+  margin: 0;
+  color: var(--a-muted, #71717a);
+  font-size: 12.5px;
+}
+
+.qr-sign-error {
+  margin: 0;
+  color: var(--a-danger, #b42318);
+  font-size: 12.5px;
+  font-weight: 500;
+}
+
+.qr-sign-layouts {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.qr-sign-layout {
+  display: grid;
+  gap: 2px;
+  padding: 10px 12px;
+  text-align: left;
+  border: 1px solid var(--a-border-strong, #d4d4d8);
+  border-radius: var(--a-radius-control, 8px);
+  background: var(--a-surface, #ffffff);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.qr-sign-layout:hover {
+  border-color: var(--a-muted, #71717a);
+}
+
+.qr-sign-layout.is-selected {
+  border-color: var(--a-text, #18181b);
+  box-shadow: inset 0 0 0 1px var(--a-text, #18181b);
+}
+
+.qr-sign-layout-name {
+  font-weight: 600;
+  font-size: 13.5px;
+}
+
+.qr-sign-layout-detail {
+  color: var(--a-muted, #71717a);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.qr-sign-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.qr-sign-btn {
+  padding: 9px 14px;
+  border: 1px solid var(--a-border-strong, #d4d4d8);
+  border-radius: var(--a-radius-control, 8px);
+  background: var(--a-surface, #ffffff);
+  color: inherit;
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.qr-sign-btn:hover:not(:disabled) {
+  border-color: var(--a-muted, #71717a);
+}
+
+.qr-sign-btn-primary {
+  background: var(--a-text, #18181b);
+  border-color: var(--a-text, #18181b);
+  color: #ffffff;
+}
+
+.qr-sign-btn-primary:hover:not(:disabled) {
+  background: #000000;
+  border-color: #000000;
+}
+
+.qr-sign-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* ---------- The sheet ---------- */
+
+.qr-sign-preview {
+  container-type: inline-size;
+  width: min(340px, 100%);
+}
+
+.qr-sign-preview--a4 {
+  width: min(400px, 100%);
+}
+
+.qr-sign-sheet {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  aspect-ratio: 148 / 210;
+  width: 100%;
+  padding: 10.1cqw 9.5cqw 7cqw;
+  overflow: hidden;
+  background: var(--qr-sign-bg, #faf7f0);
+  color: var(--qr-sign-ink, #1c1917);
+  font-family: var(--qr-sign-font-sans, sans-serif);
+  text-align: center;
+  border: 1px solid var(--a-border, #e4e4e7);
+  box-shadow: 0 10px 32px rgba(24, 24, 27, 0.14);
+  print-color-adjust: exact;
+  -webkit-print-color-adjust: exact;
+}
+
+.qr-sign-sheet * {
+  print-color-adjust: exact;
+  -webkit-print-color-adjust: exact;
+}
+
+.qr-sign-sheet-top {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+}
+
+.qr-sign-sheet-rule {
+  width: 12.2cqw;
+  height: 0.75cqw;
+  margin-bottom: 4.7cqw;
+  background: var(--qr-sign-accent, #c73e2c);
+}
+
+.qr-sign-sheet-name {
+  margin: 0;
+  font-family: var(--qr-sign-font-serif, Georgia, serif);
+  font-size: 7.4cqw;
+  font-weight: 500;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+
+.qr-sign-sheet-logo {
+  display: block;
+  max-width: 62%;
+  max-height: 16.2cqw;
+  object-fit: contain;
+}
+
+.qr-sign-sheet-title {
+  margin: 2.7cqw 0 0;
+  font-size: 3cqw;
+  font-weight: 600;
+  letter-spacing: 0.37cqw;
+  text-transform: uppercase;
+  color: var(--qr-sign-accent, #c73e2c);
+  overflow-wrap: anywhere;
+}
+
+.qr-sign-sheet-qr {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 67.6cqw;
+  height: 67.6cqw;
+  margin-top: 6.8cqw;
+  padding: 2.7cqw;
+  background: #ffffff;
+  border: 1px solid color-mix(in srgb, var(--qr-sign-ink, #1c1917) 16%, transparent);
+  border-radius: 1.7cqw;
+}
+
+.qr-sign-sheet-qr img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+}
+
+.qr-sign-sheet-qr-empty {
+  margin: 0;
+  padding: 0 6cqw;
+  color: #57534e;
+  font-size: 3.2cqw;
+  line-height: 1.45;
+}
+
+.qr-sign-sheet-bottom {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  margin-top: 5.4cqw;
+}
+
+.qr-sign-sheet-cta {
+  margin: 0;
+  font-size: 5.8cqw;
+  font-weight: 700;
+  line-height: 1.18;
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+}
+
+.qr-sign-sheet-intro {
+  margin: 2.4cqw 0 0;
+  max-width: 92%;
+  font-size: 3.2cqw;
+  line-height: 1.45;
+  opacity: 0.78;
+}
+
+.qr-sign-sheet-url {
+  margin: 2.7cqw 0 0;
+  font-family: var(--qr-sign-font-mono, ui-monospace, monospace);
+  font-size: 2.7cqw;
+  font-weight: 500;
+  color: var(--qr-sign-accent, #c73e2c);
+  overflow-wrap: anywhere;
+}
+
+.qr-sign-sheet-credit {
+  margin: auto 0 0;
+  padding-top: 4cqw;
+  font-size: 2.25cqw;
+  font-weight: 500;
+  letter-spacing: 0.27cqw;
+  text-transform: uppercase;
+  opacity: 0.6;
+}
+
+/* ---------- Print ---------- */
+
+/* The clone root only exists between beforeprint and afterprint. */
+.qr-sign-print-root {
+  display: none;
+}
+
+@page qr-sign-a5 {
+  size: 148mm 210mm;
+  margin: 0;
+}
+
+@page qr-sign-a4 {
+  size: 210mm 297mm;
+  margin: 0;
+}
+
+@media print {
+  /* Hide the whole app (admin chrome included); only the cloned sheet,
+     appended directly to <body>, prints. display:none also removes the
+     hidden content from pagination, so the output is exactly one page. */
+  body > *:not(.qr-sign-print-root) {
+    display: none !important;
+  }
+
+  .qr-sign-print-root {
+    display: block;
+    container-type: inline-size;
+    margin: 0;
+    padding: 0;
+  }
+
+  .qr-sign-print-root--a5 {
+    page: qr-sign-a5;
+    width: 148mm;
+    height: 210mm;
+  }
+
+  .qr-sign-print-root--a4 {
+    page: qr-sign-a4;
+    width: 210mm;
+    height: 297mm;
+  }
+
+  .qr-sign-print-root .qr-sign-sheet {
+    width: 100%;
+    height: 100%;
+    aspect-ratio: auto;
+    border: none;
+    box-shadow: none;
+  }
+}
