@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import AdminPage from "../src/pages/AdminPage";
+import { DEFAULT_SITE_CONFIG } from "../src/siteConfig";
 
 afterEach(() => {
   cleanup();
@@ -277,7 +278,7 @@ describe("AdminPage login, artwork metadata, bulk import, and re-index UI", () =
     ).toBeTruthy();
   });
 
-  it("previews and edits existing artworks, media assets, reference images, series, and about page", async () => {
+  it("previews and edits existing artworks, media assets, reference images, series, and customize tab", async () => {
     let artworkPatch: Record<string, unknown> | null = null;
     let seriesPatch: Record<string, unknown> | null = null;
     let createdSeries: Record<string, unknown> | null = null;
@@ -424,7 +425,17 @@ describe("AdminPage login, artwork metadata, bulk import, and re-index UI", () =
           new Response(JSON.stringify({ ok: true }), { status: 200 }),
         );
       }
-      if (url === "/api/admin/settings") {
+      if (url === "/api/site") {
+        return Promise.resolve(
+          new Response(JSON.stringify(DEFAULT_SITE_CONFIG), { status: 200 }),
+        );
+      }
+      if (url.startsWith("/api/artworks")) {
+        return Promise.resolve(
+          new Response(JSON.stringify({ artworks: [] }), { status: 200 }),
+        );
+      }
+      if (url === "/api/about") {
         return Promise.resolve(
           new Response(
             JSON.stringify({
@@ -537,11 +548,62 @@ describe("AdminPage login, artwork metadata, bulk import, and re-index UI", () =
     fireEvent.click(seriesDeleteBtns[1]);
     await waitFor(() => expect(deletedSeriesId).toBe("s2"));
 
-    // About tab preview button navigates to /about
-    fireEvent.click(screen.getByRole("button", { name: /about page/i }));
+    // About tab is gone; its fields live under Customize > Identity, and
+    // the preview-about-page button still navigates to /about.
+    expect(screen.queryByRole("button", { name: /about page/i })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /^customize$/i }));
+    expect(await screen.findByDisplayValue("Your Name")).toBeTruthy();
     fireEvent.click(
       await screen.findByRole("button", { name: /preview about page/i }),
     );
     expect(onNavigate).toHaveBeenCalledWith("/about");
+  });
+
+  it("guards tab switches away from Customize with unsaved changes", async () => {
+    const fetchMock = vi.fn().mockImplementation((url: string) => {
+      const json = (body: unknown) =>
+        Promise.resolve(
+          new Response(JSON.stringify(body), {
+            status: 200,
+            headers: { "Content-Type": "application/json" },
+          }),
+        );
+      if (url === "/api/admin/me") return json({ authenticated: true });
+      if (url === "/api/admin/artworks") {
+        return json({ activeProvider: "local", series: [], artworks: [] });
+      }
+      if (url === "/api/site") return json(DEFAULT_SITE_CONFIG);
+      if (url.startsWith("/api/artworks")) return json({ artworks: [] });
+      if (url === "/api/about") {
+        return json({
+          artistName: "Your Name",
+          exhibitionTitle: "Exhibition",
+          bio: "",
+          howToUse: "",
+          links: [],
+        });
+      }
+      return Promise.reject(new Error(`Unexpected fetch: ${url}`));
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const confirmSpy = vi.spyOn(window, "confirm").mockReturnValue(false);
+
+    render(<AdminPage onNavigate={vi.fn()} />);
+    fireEvent.click(await screen.findByRole("button", { name: /^customize$/i }));
+    const scanCta = await screen.findByLabelText(/scan call to action/i);
+    fireEvent.change(scanCta, { target: { value: "Scan a poster" } });
+    expect(screen.getByText(/unsaved changes/i)).toBeTruthy();
+
+    // Declining the discard confirmation keeps the draft on screen.
+    fireEvent.click(screen.getByRole("button", { name: /^artworks/i }));
+    expect(confirmSpy).toHaveBeenCalled();
+    expect(screen.getByDisplayValue("Scan a poster")).toBeTruthy();
+
+    // Accepting discards and switches.
+    confirmSpy.mockReturnValue(true);
+    fireEvent.click(screen.getByRole("button", { name: /^artworks/i }));
+    await waitFor(() =>
+      expect(screen.queryByDisplayValue("Scan a poster")).toBeNull(),
+    );
   });
 });
