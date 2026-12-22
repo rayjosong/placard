@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import fs from "node:fs";
 import fsPromises from "node:fs/promises";
 import path from "node:path";
@@ -8,6 +9,9 @@ import type { AppDeps } from "./context.js";
 import { EmbeddingOrchestrator } from "./pipeline/orchestrator.js";
 import { createAdminRoutes } from "./routes/admin.js";
 import { createPublicRoutes } from "./routes/public.js";
+import { readSiteConfig } from "./siteConfig.js";
+import { DEFAULT_SITE_CONFIG, type SiteConfig } from "./siteConfigTypes.js";
+import { applySiteConfigToHtml, buildWebManifest } from "./themeHead.js";
 
 const SAFE_MEDIA_FILENAME = /^[a-zA-Z0-9._-]+$/;
 
@@ -63,6 +67,11 @@ function matchesIfNoneMatch(header: string | undefined, etag: string): boolean {
     .split(",")
     .map((part) => part.trim())
     .some((part) => part === etag || part.replace(/^W\//, "") === targetOpaque);
+}
+
+function computeBodyEtag(body: string): string {
+  const hash = createHash("sha256").update(body).digest("hex").slice(0, 32);
+  return `W/"${hash}"`;
 }
 
 function parseByteRange(
@@ -193,12 +202,68 @@ export function createApp(deps: AppDeps): Hono {
     });
   const effectiveDeps: AppDeps = { ...deps, orchestrator };
 
+  // Site config drives the document head, theme variables and manifest
+  // (P0 issue 2). Read per request so admin edits apply on next load
+  // with no rebuild. A config read failure must not take the public
+  // site down: fall back to the default document and log.
+  function loadSiteConfig(): SiteConfig {
+    try {
+      return readSiteConfig(deps.db);
+    } catch (err) {
+      console.error("Failed to read site config, using defaults:", err);
+      return structuredClone(DEFAULT_SITE_CONFIG);
+    }
+  }
+
+  // The built index.html shell only changes on deploy; cache its raw
+  // contents keyed by size+mtime and rewrite the head per request.
+  let indexCache: { key: string; html: string } | null = null;
+
+  async function serveIndex(c: Context): Promise<Response> {
+    const indexPath = path.join(webDistRoot, "index.html");
+    let stat: fs.Stats;
+    try {
+      stat = await fsPromises.stat(indexPath);
+    } catch {
+      return c.text("Not found", 404);
+    }
+    if (!stat.isFile()) {
+      return c.text("Not found", 404);
+    }
+    const cacheKey = `${stat.size}-${Math.trunc(stat.mtimeMs)}`;
+    if (!indexCache || indexCache.key !== cacheKey) {
+      indexCache = {
+        key: cacheKey,
+        html: await fsPromises.readFile(indexPath, "utf8"),
+      };
+    }
+    const html = applySiteConfigToHtml(loadSiteConfig(), indexCache.html);
+    const etag = computeBodyEtag(html);
+    const headers: Record<string, string> = {
+      "Cache-Control": "no-cache",
+      ETag: etag,
+    };
+    if (matchesIfNoneMatch(c.req.header("if-none-match"), etag)) {
+      return new Response(null, { status: 304, headers });
+    }
+    return new Response(html, {
+      status: 200,
+      headers: {
+        ...headers,
+        "Content-Type": "text/html; charset=utf-8",
+        "Content-Length": String(Buffer.byteLength(html)),
+      },
+    });
+  }
+
   app.use(
     "*",
     secureHeaders({
       contentSecurityPolicy: {
         defaultSrc: ["'self'"],
         scriptSrc: ["'self'"],
+        // 'unsafe-inline' covers the server-injected theme <style>
+        // (issue 2) as well as React inline styles.
         styleSrc: ["'self'", "'unsafe-inline'", "https://fonts.googleapis.com"],
         imgSrc: ["'self'", "data:", "blob:"],
         mediaSrc: ["'self'", "blob:", "https:"],
@@ -222,6 +287,30 @@ export function createApp(deps: AppDeps): Hono {
 
   app.route("/", createPublicRoutes(effectiveDeps));
   app.route("/", createAdminRoutes(effectiveDeps));
+
+  // Generated from site_config; registered before static serving so it
+  // wins over any stale manifest.webmanifest left in the web dist.
+  // Cache policy matches the previous static file (public, 1 day) with
+  // an ETag for cheap revalidation after expiry.
+  app.get("/manifest.webmanifest", (c) => {
+    const body = `${JSON.stringify(buildWebManifest(loadSiteConfig()), null, 2)}\n`;
+    const etag = computeBodyEtag(body);
+    const headers: Record<string, string> = {
+      "Cache-Control": "public, max-age=86400",
+      ETag: etag,
+    };
+    if (matchesIfNoneMatch(c.req.header("if-none-match"), etag)) {
+      return new Response(null, { status: 304, headers });
+    }
+    return new Response(body, {
+      status: 200,
+      headers: {
+        ...headers,
+        "Content-Type": "application/manifest+json; charset=utf-8",
+        "Content-Length": String(Buffer.byteLength(body)),
+      },
+    });
+  });
 
   app.get("/media/:filename", async (c) => {
     const filename = c.req.param("filename");
@@ -272,6 +361,9 @@ export function createApp(deps: AppDeps): Hono {
       return c.text("Bad Request", 400);
     }
     const relPath = decoded.replace(/^\/+/, "");
+    if (relPath === "" || relPath === "index.html") {
+      return serveIndex(c);
+    }
     if (relPath && !relPath.includes("\0")) {
       const candidate = path.resolve(webDistRoot, relPath);
       if (candidate.startsWith(webDistRoot + path.sep)) {
@@ -298,8 +390,7 @@ export function createApp(deps: AppDeps): Hono {
       return c.text("Not found", 404);
     }
 
-    const indexStat = await fsPromises.stat(indexPath);
-    return serveStreamedFile(c, indexPath, indexStat, "no-cache");
+    return serveIndex(c);
   });
 
   return app;
