@@ -13,7 +13,7 @@
     "build": "npm run build --workspace=web && npm run build --workspace=server",
     "start": "npm run start --workspace=server",
     "test": "npm run test --workspace=server && npm run test --workspace=web",
-    "test:e2e": "npm run test --workspace=server -- test/e2e.localDinov2.test.ts",
+    "test:e2e": "PLACARD_RUN_E2E=1 npm run test --workspace=server -- test/e2e.localDinov2.test.ts",
     "typecheck": "npm run typecheck --workspace=server && npm run typecheck --workspace=web",
     "benchmark": "tsx scripts/benchmark.ts",
     "backup": "tsx scripts/backup.ts",
