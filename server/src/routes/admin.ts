@@ -71,6 +71,14 @@ import {
 } from "../images.js";
 import { logStructured } from "../logger.js";
 import type { EmbeddingProvider } from "../providers/types.js";
+import {
+  applyAboutSettings,
+  LOGO_URL_PATTERN,
+  readSiteConfig,
+  setSiteLogoUrl,
+  SiteConfigValidationError,
+  writeSiteConfig,
+} from "../siteConfig.js";
 
 const CONCURRENCY_LIMIT = 5;
 export const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
@@ -78,6 +86,7 @@ export const MAX_VIDEO_BYTES = 25 * 1024 * 1024;
 export const MAX_ZIP_BYTES = 100 * 1024 * 1024;
 export const MAX_ZIP_ENTRIES = 500;
 export const MAX_ZIP_UNCOMPRESSED_BYTES = 250 * 1024 * 1024;
+export const MAX_LOGO_BYTES = 2 * 1024 * 1024;
 
 const SAFE_LOCAL_MEDIA_PATH = /^\/media\/[a-zA-Z0-9._-]+$/;
 
@@ -166,6 +175,55 @@ class VideoUploadError extends Error {
     this.name = "VideoUploadError";
     this.status = status;
   }
+}
+
+/**
+ * Detect a logo image type from magic bytes only (never the client-supplied
+ * filename or mimetype). PNG/JPG/WebP are accepted; SVG is excluded in P0
+ * because it can carry script.
+ */
+function detectLogoExtension(buf: Buffer): ".png" | ".jpg" | ".webp" | null {
+  if (
+    buf.length >= 8 &&
+    buf[0] === 0x89 &&
+    buf[1] === 0x50 &&
+    buf[2] === 0x4e &&
+    buf[3] === 0x47 &&
+    buf[4] === 0x0d &&
+    buf[5] === 0x0a &&
+    buf[6] === 0x1a &&
+    buf[7] === 0x0a
+  ) {
+    return ".png";
+  }
+  if (buf.length >= 3 && buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) {
+    return ".jpg";
+  }
+  if (
+    buf.length >= 12 &&
+    buf.subarray(0, 4).toString("ascii") === "RIFF" &&
+    buf.subarray(8, 12).toString("ascii") === "WEBP"
+  ) {
+    return ".webp";
+  }
+  return null;
+}
+
+/**
+ * Remove a previous logo file. Only ever deletes inside uploads/branding/
+ * and only for logoUrl values this server issued, so a tampered config can
+ * never point deletion elsewhere. Missing files are fine.
+ */
+async function removeLogoFile(
+  uploadsDir: string,
+  logoUrl: string | null
+): Promise<void> {
+  if (!logoUrl || !LOGO_URL_PATTERN.test(logoUrl)) return;
+  const filename = logoUrl.slice("/media/branding/".length);
+  const brandingRoot = path.resolve(uploadsDir, "branding");
+  const resolved = path.resolve(brandingRoot, filename);
+  if (!resolved.startsWith(brandingRoot + path.sep)) return;
+  await fs.rm(resolved, { force: true }).catch(() => {});
 }
 
 function serializeSeriesRow(
@@ -604,8 +662,83 @@ export function createAdminRoutes(deps: AppDeps): Hono {
       links: body.links !== undefined ? nextLinks : current.links,
     };
 
-    setSiteSetting(db, "about", JSON.stringify(updated));
+    // Shim write: updates the identity subset of site_config and the legacy
+    // about document together so both stay in sync.
+    applyAboutSettings(db, updated);
     return c.json(updated);
+  });
+
+  // Site config (P0): partial document, deep merge, validate, persist.
+  router.patch("/api/admin/site", adminAuth, async (c) => {
+    let body: unknown;
+    try {
+      body = await c.req.json();
+    } catch {
+      return c.json({ error: "Invalid JSON body" }, 400);
+    }
+    try {
+      return c.json(writeSiteConfig(db, body));
+    } catch (err) {
+      if (err instanceof SiteConfigValidationError) {
+        return c.json({ error: err.message }, 400);
+      }
+      throw err;
+    }
+  });
+
+  router.post("/api/admin/site/logo", adminAuth, async (c) => {
+    let body: Record<string, string | File | (string | File)[]>;
+    try {
+      body = await c.req.parseBody();
+    } catch {
+      return c.json({ error: "Invalid multipart form data" }, 400);
+    }
+    const file = extractUploadedFiles(body.logo)[0];
+    if (!file) {
+      return c.json(
+        { error: 'Missing logo file (multipart field "logo")' },
+        400
+      );
+    }
+    if (file.size > MAX_LOGO_BYTES) {
+      return c.json({ error: "Logo exceeds 2 MB limit" }, 413);
+    }
+    const buf = Buffer.from(await file.arrayBuffer());
+    if (buf.length > MAX_LOGO_BYTES) {
+      return c.json({ error: "Logo exceeds 2 MB limit" }, 413);
+    }
+    const ext = detectLogoExtension(buf);
+    if (!ext) {
+      return c.json(
+        { error: "Logo must be a PNG, JPG or WebP image" },
+        400
+      );
+    }
+
+    const previousLogoUrl = readSiteConfig(db).identity.logoUrl;
+    const brandingDir = path.join(config.uploadsDir, "branding");
+    await fs.mkdir(brandingDir, { recursive: true });
+    const filename = `${crypto.randomUUID()}${ext}`;
+    const filePath = path.join(brandingDir, filename);
+    await fs.writeFile(filePath, buf);
+    let updated;
+    try {
+      updated = setSiteLogoUrl(db, `/media/branding/${filename}`);
+    } catch (err) {
+      await fs.rm(filePath, { force: true }).catch(() => {});
+      throw err;
+    }
+    if (previousLogoUrl && previousLogoUrl !== updated.identity.logoUrl) {
+      await removeLogoFile(config.uploadsDir, previousLogoUrl);
+    }
+    return c.json({ config: updated, warnings: [] });
+  });
+
+  router.delete("/api/admin/site/logo", adminAuth, async (c) => {
+    const previousLogoUrl = readSiteConfig(db).identity.logoUrl;
+    const updated = setSiteLogoUrl(db, null);
+    await removeLogoFile(config.uploadsDir, previousLogoUrl);
+    return c.json({ config: updated, warnings: [] });
   });
 
   // Exhibition start time: persisted default start for booth analytics.
