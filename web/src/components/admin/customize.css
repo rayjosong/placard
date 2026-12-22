@@ -1,0 +1,692 @@
+/*
+ * Customize tab — Stitch V1 preview-led (project 4120965394268274726,
+ * v1-desktop / v1-mobile exports) with V2 honest dirty state.
+ * Owned by CustomizeTab; imported by the component so the general admin
+ * layout (admin.css / AdminPage) stays untouched. Selectors carry the
+ * extra .customize-v1 class so they win over the older customize rules
+ * in admin.css regardless of bundle order.
+ *
+ * Tokens from placard_admin_design_system.md: graphite canvas, white
+ * surfaces, hairline #E4E4E7 borders, ink #18181B, vermilion #C73E2C as
+ * a stamp only (selected preset, unsaved dot), ochre only inside the
+ * darkroom preview. Layout: control column 560 / gutter 24 / preview
+ * phone 390 on a white mat. Radii: cards 8, controls 6, device 28+.
+ *
+ * Fonts: Stitch specifies Crimson Pro + Commissioner + Spline Sans
+ * Mono. The app already loads Plus Jakarta Sans / Source Serif 4 /
+ * IBM Plex Mono from Google Fonts (server-rewritten per site config)
+ * and the admin console uses the system sans. Adding three families
+ * for one tab would slow the booth admin and weaken offline tolerance,
+ * so V1 maps onto what is loaded: system sans for console text
+ * (Commissioner role), Source Serif 4 inside preset miniatures and the
+ * preview (Crimson Pro role), IBM Plex Mono for hex, counts and
+ * dimensions (Spline Sans Mono role).
+ */
+
+/* ---------- Layout: 560 control column, preview hero ---------- */
+
+.admin-page .customize-v1 {
+  grid-template-columns: minmax(0, 1fr) 432px;
+  gap: 24px;
+}
+
+.admin-page .customize-v1 .customize-form {
+  gap: 24px;
+  min-width: 0;
+}
+
+.admin-page .customize-v1 .customize-section {
+  border-radius: 8px;
+  box-shadow: none;
+  padding: 24px;
+  min-width: 0;
+}
+
+.admin-page .customize-v1 .customize-section-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--a-border);
+}
+
+.admin-page .customize-v1 .customize-section-titles {
+  min-width: 0;
+}
+
+.admin-page .customize-v1 .customize-section-head h2 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--a-text);
+}
+
+.admin-page .customize-v1 .customize-section-titles p {
+  margin: 3px 0 0;
+}
+
+.admin-page .customize-v1 .customize-section-actions {
+  display: flex;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.admin-page .customize-v1 .customize-section-actions .btn {
+  border-radius: 6px;
+  box-shadow: none;
+  white-space: nowrap;
+}
+
+/* QR sign is the fifth section; QrSign renders its own heading, styled
+   here to match the other section heads instead of duplicating it. */
+.admin-page .customize-v1 .qr-sign-header h3 {
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--a-text);
+}
+
+/* Quiet field labels; inputs are graphite hairlines, radius 6. */
+.admin-page .customize-v1 .field > span {
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--a-text-secondary);
+}
+
+.admin-page .customize-v1 .input {
+  border-radius: 6px;
+  box-shadow: none;
+  min-width: 0;
+}
+
+.admin-page .customize-v1 .btn {
+  border-radius: 6px;
+}
+
+.admin-page .customize-v1 .customize-link-row {
+  min-width: 0;
+}
+
+.admin-page .customize-v1 .customize-link-row .admin-toolbar {
+  min-width: 0;
+  flex-wrap: nowrap;
+}
+
+.admin-page .customize-v1 .customize-link-row .admin-toolbar .input {
+  flex: 1;
+  min-width: 0;
+  max-width: none;
+}
+
+/* ---------- Theme presets: miniature sites, whole-card target ---------- */
+
+.admin-page .customize-v1 .customize-presets {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.admin-page .customize-v1 .customize-preset {
+  gap: 0;
+  padding: 0;
+  overflow: hidden;
+  border-radius: 8px;
+  background: var(--a-surface);
+}
+
+.admin-page .customize-v1 .customize-preset:hover {
+  background: var(--a-surface);
+  border-color: var(--a-border-strong);
+}
+
+.admin-page .customize-v1 .customize-preset.is-active {
+  border-color: var(--a-text);
+  box-shadow: inset 0 0 0 1px var(--a-text);
+}
+
+.admin-page .customize-v1 .customize-preset-mini {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  width: 100%;
+  padding: 10px 10px 9px;
+  border-bottom: 1px solid var(--a-border);
+  overflow: hidden;
+}
+
+.admin-page .customize-v1 .customize-preset-mini-meta {
+  font-family: var(--font-mono);
+  font-size: 7.5px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  opacity: 0.65;
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.admin-page .customize-v1 .customize-preset-mini-title {
+  font-family: var(--font-serif);
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1.15;
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.admin-page .customize-v1 .customize-preset-mini-collage {
+  position: relative;
+  width: 100%;
+  height: 52px;
+  margin: 5px 0 6px;
+}
+
+.admin-page .customize-v1 .customize-preset-mini-mat {
+  position: absolute;
+  bottom: 0;
+  border: 1px solid rgba(28, 25, 23, 0.18);
+  box-shadow: 0 2px 6px rgba(28, 25, 23, 0.16);
+}
+
+.admin-page .customize-v1 .customize-preset-mini-mat.is-back-left {
+  left: 12%;
+  width: 34%;
+  height: 38px;
+  transform: rotate(-7deg);
+}
+
+.admin-page .customize-v1 .customize-preset-mini-mat.is-back-right {
+  right: 12%;
+  width: 34%;
+  height: 38px;
+  transform: rotate(7deg);
+}
+
+.admin-page .customize-v1 .customize-preset-mini-mat.is-hero {
+  left: 50%;
+  width: 38%;
+  height: 50px;
+  transform: translateX(-50%) rotate(-1.5deg);
+}
+
+.admin-page .customize-v1 .customize-preset-mini-stamp {
+  position: absolute;
+  right: 5px;
+  bottom: 5px;
+  width: 9px;
+  height: 9px;
+  border-radius: 999px;
+}
+
+.admin-page .customize-v1 .customize-preset-mini-cta {
+  width: 100%;
+  padding: 4px 6px;
+  border-radius: 4px;
+  font-size: 9px;
+  font-weight: 600;
+  line-height: 1.2;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.admin-page .customize-v1 .customize-preset-foot {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 9px 11px 10px;
+  min-width: 0;
+}
+
+.admin-page .customize-v1 .customize-preset-name {
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+.admin-page .customize-v1 .customize-preset-desc {
+  font-size: 11px;
+  color: var(--a-muted);
+  text-align: right;
+}
+
+.admin-page .customize-v1 .customize-preset-selected {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: #c73e2c;
+}
+
+/* ---------- Colour fields: four across, swatch + mono hex ---------- */
+
+.admin-page .customize-v1 .customize-colors {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.admin-page .customize-v1 .customize-color-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 38px;
+  padding: 5px 8px;
+  border: 1px solid var(--a-border-strong);
+  border-radius: 6px;
+  background: var(--a-surface);
+}
+
+.admin-page .customize-v1 .customize-color-row:focus-within {
+  border-color: var(--a-accent);
+  box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.16);
+}
+
+.admin-page .customize-v1 .customize-swatch {
+  flex-shrink: 0;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 1px solid var(--a-border);
+  border-radius: 4px;
+  background: none;
+}
+
+.admin-page .customize-v1 .customize-hex {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  box-shadow: none;
+  font-size: 12px;
+  text-transform: uppercase;
+  font-variant-numeric: tabular-nums;
+}
+
+.admin-page .customize-v1 .customize-hex:focus {
+  outline: none;
+  box-shadow: none;
+}
+
+/* ---------- Contrast summary bar ---------- */
+
+.admin-page .customize-v1 .customize-contrast-bar {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 11px 14px;
+  border: 1px solid var(--a-border);
+  border-radius: 6px;
+  background: var(--a-surface-muted);
+  font-size: 12.5px;
+  color: var(--a-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.admin-page .customize-v1 .customize-contrast-dot {
+  flex-shrink: 0;
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: #15803d;
+}
+
+.admin-page .customize-v1 .customize-contrast-bar.is-fail .customize-contrast-dot {
+  background: var(--a-warn);
+}
+
+.admin-page .customize-v1 .customize-contrast-note {
+  margin-left: auto;
+  flex-shrink: 0;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  color: var(--a-muted);
+}
+
+/* ---------- Features: switch rows ---------- */
+
+.admin-page .customize-v1 .customize-toggles {
+  gap: 10px;
+}
+
+.admin-page .customize-v1 .customize-toggle {
+  align-items: center;
+  gap: 16px;
+  padding: 14px 16px;
+  border: 1px solid var(--a-border);
+  border-radius: 8px;
+  background: var(--a-surface-muted);
+}
+
+.admin-page .customize-v1 .customize-toggle:first-child {
+  border-top: 1px solid var(--a-border);
+  padding-top: 14px;
+}
+
+.admin-page .customize-v1 .customize-toggle-text {
+  flex: 1;
+  min-width: 0;
+  order: -1;
+  font-weight: 600;
+}
+
+/* Native checkbox restyled as a graphite switch; semantics unchanged. */
+.admin-page .customize-v1 .customize-toggle input[type="checkbox"] {
+  appearance: none;
+  -webkit-appearance: none;
+  flex-shrink: 0;
+  width: 42px;
+  height: 24px;
+  margin: 0;
+  border: 1px solid var(--a-border-strong);
+  border-radius: 999px;
+  background: #e4e4e7;
+  cursor: pointer;
+  transition: background-color 120ms ease-out, border-color 120ms ease-out;
+}
+
+.admin-page .customize-v1 .customize-toggle input[type="checkbox"]::after {
+  content: "";
+  display: block;
+  width: 18px;
+  height: 18px;
+  margin: 2px;
+  border-radius: 999px;
+  background: #ffffff;
+  box-shadow: 0 1px 3px rgba(16, 24, 40, 0.25);
+  transition: transform 120ms ease-out;
+}
+
+.admin-page .customize-v1 .customize-toggle input[type="checkbox"]:checked {
+  background: var(--a-text);
+  border-color: var(--a-text);
+}
+
+.admin-page .customize-v1 .customize-toggle input[type="checkbox"]:checked::after {
+  transform: translateX(18px);
+}
+
+.admin-page .customize-v1 .customize-toggle input[type="checkbox"]:focus-visible {
+  outline: 2px solid var(--a-accent);
+  outline-offset: 2px;
+}
+
+/* ---------- Save bar: pinned, honest dirty state ---------- */
+
+.admin-page .customize-v1 .customize-savebar {
+  bottom: 14px;
+  border-radius: 8px;
+  background: var(--a-surface);
+  backdrop-filter: none;
+  box-shadow: 0 10px 28px rgba(16, 24, 40, 0.14);
+}
+
+.admin-page .customize-v1 .customize-savebar-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  font-size: 13px;
+  color: var(--a-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.admin-page .customize-v1 .customize-savebar-status.is-dirty {
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  color: var(--a-text);
+}
+
+.admin-page .customize-v1 .customize-savebar-dot {
+  flex-shrink: 0;
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: #15803d;
+}
+
+.admin-page .customize-v1 .customize-savebar-status.is-dirty .customize-savebar-dot {
+  background: #c73e2c;
+}
+
+.admin-page .customize-v1 .customize-savebar .btn-primary:disabled {
+  background: #e4e4e7;
+  border-color: #e4e4e7;
+  color: var(--a-muted);
+  box-shadow: none;
+  cursor: default;
+}
+
+/* ---------- Live preview: hero phone on a white mat ---------- */
+
+.admin-page .customize-v1 .customize-preview-pane {
+  top: 76px;
+  gap: 12px;
+}
+
+.admin-page .customize-v1 .customize-preview-head {
+  display: flex;
+  flex-direction: row;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 2px;
+}
+
+.admin-page .customize-v1 .customize-preview-titles {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.admin-page .customize-v1 .customize-preview-head h2 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--a-text);
+}
+
+.admin-page .customize-v1 .customize-preview-meta {
+  flex-shrink: 0;
+  padding: 4px 8px;
+  border: 1px solid var(--a-border);
+  border-radius: 6px;
+  background: var(--a-surface);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--a-muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.admin-page .customize-v1 .customize-preview-frame {
+  padding: 20px;
+  border: 1px solid var(--a-border);
+  border-radius: 12px;
+  background: var(--a-surface);
+}
+
+.admin-page .customize-v1 .customize-preview {
+  width: 390px;
+  max-width: 100%;
+  border: 0;
+  border-radius: 36px;
+  box-shadow: 0 24px 48px rgba(28, 25, 23, 0.22);
+}
+
+/* Nominal 390 x 844 device; capped so the sticky hero never runs past
+   the viewport on shorter screens. */
+.admin-page .customize-v1 .customize-preview .home-page {
+  height: min(844px, calc(100dvh - 215px));
+  max-height: none;
+  min-height: 560px;
+}
+
+/* ---------- Narrow: preview first, single calm column ---------- */
+
+@media (max-width: 1180px) {
+  .admin-page .customize-v1 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .admin-page .customize-v1 .customize-preview-pane {
+    position: static;
+    order: -1;
+    align-items: center;
+    width: 100%;
+  }
+
+  .admin-page .customize-v1 .customize-preview-head {
+    align-self: stretch;
+  }
+
+  .admin-page .customize-v1 .customize-preview-frame {
+    width: min(432px, 100%);
+  }
+
+  .admin-page .customize-v1 .customize-preview .home-page {
+    height: min(844px, 78dvh);
+    min-height: 520px;
+  }
+}
+
+@media (max-width: 640px) {
+  .admin-page .customize-v1 {
+    gap: 16px;
+  }
+
+  .admin-page .customize-v1 .customize-form {
+    gap: 16px;
+  }
+
+  .admin-page .customize-v1 .customize-section {
+    padding: 16px;
+  }
+
+  .admin-page .customize-v1 .customize-section-head {
+    flex-wrap: wrap;
+  }
+
+  /* Miniatures stay three-across at phone width; the card is the choice. */
+  .admin-page .customize-v1 .customize-presets {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .admin-page .customize-v1 .customize-preset-mini {
+    padding: 8px 6px 7px;
+  }
+
+  .admin-page .customize-v1 .customize-preset-mini-meta {
+    display: none;
+  }
+
+  .admin-page .customize-v1 .customize-preset-mini-title {
+    font-size: 12.5px;
+  }
+
+  .admin-page .customize-v1 .customize-preset-mini-collage {
+    height: 42px;
+  }
+
+  .admin-page .customize-v1 .customize-preset-mini-mat.is-hero {
+    height: 40px;
+  }
+
+  .admin-page .customize-v1 .customize-preset-mini-mat.is-back-left,
+  .admin-page .customize-v1 .customize-preset-mini-mat.is-back-right {
+    height: 30px;
+  }
+
+  .admin-page .customize-v1 .customize-preset-foot {
+    justify-content: center;
+    padding: 7px 6px 8px;
+  }
+
+  .admin-page .customize-v1 .customize-preset-desc,
+  .admin-page .customize-v1 .customize-preset-selected {
+    display: none;
+  }
+
+  .admin-page .customize-v1 .customize-colors {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  /* Feature rows become hairlines at phone width (Stitch mobile). */
+  .admin-page .customize-v1 .customize-toggles {
+    gap: 0;
+  }
+
+  .admin-page .customize-v1 .customize-toggle {
+    padding: 13px 2px;
+    border: 0;
+    border-top: 1px solid var(--a-border);
+    border-radius: 0;
+    background: transparent;
+  }
+
+  .admin-page .customize-v1 .customize-toggle:first-child {
+    border-top: 0;
+    padding-top: 4px;
+  }
+
+  .admin-page .customize-v1 .customize-preview-frame {
+    padding: 12px;
+  }
+
+  .admin-page .customize-v1 .customize-preview {
+    border-radius: 28px;
+  }
+
+  .admin-page .customize-v1 .customize-preview .home-page {
+    height: min(720px, 76dvh);
+    min-height: 500px;
+  }
+
+  .admin-page .customize-v1 .customize-savebar {
+    bottom: 10px;
+    padding: 10px 12px;
+  }
+
+  .admin-page .customize-v1 .customize-logo-actions {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .admin-page .customize-v1 input[type="file"] {
+    max-width: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .admin-page .customize-v1 .customize-preset,
+  .admin-page .customize-v1 .customize-toggle input[type="checkbox"],
+  .admin-page .customize-v1 .customize-toggle input[type="checkbox"]::after {
+    transition: none;
+  }
+}
+
+/* Phone shell guard, scoped to when Customize is mounted: the general
+   admin shell grid column otherwise sizes to the top-bar nav's
+   min-content (449px at a 390px viewport, also on other tabs; general
+   fix owned by the admin-layout workstream in admin.css). This keeps
+   Customize at zero horizontal scroll until that lands, and is a
+   no-op duplicate afterwards. */
+@media (max-width: 860px) {
+  .admin-page:has(.customize-v1) .admin-shell {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .admin-page:has(.customize-v1) .admin-sidebar,
+  .admin-page:has(.customize-v1) .admin-main {
+    min-width: 0;
+  }
+}

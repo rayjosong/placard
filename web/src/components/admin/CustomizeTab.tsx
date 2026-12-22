@@ -23,6 +23,7 @@ import {
 } from "../../siteConfig";
 import HomePage from "../../pages/HomePage";
 import QrSign from "./QrSign";
+import "./customize.css";
 import type { RouteState } from "../../lib/router";
 
 interface CustomizeTabProps {
@@ -82,6 +83,52 @@ const FEATURE_FIELDS: Array<{
   { key: "share", label: "Share button", description: "Share control on story pages" },
   { key: "placardCredit", label: "Placard credit", description: "Small Powered by Placard line" },
 ];
+
+/**
+ * Honest dirty count (V2 borrow): changed leaf fields vs the saved config.
+ * - Identity/labels text fields, theme colours, font pair, corner radius
+ *   and feature toggles each count 1 when they differ.
+ * - Links count per row: a row added, removed, or with label/url changed
+ *   (compared by position) is 1 edit, not 2.
+ * - theme.preset is a derived label for the colour set, so a preset tap
+ *   counts as its colour changes (up to 4), never double-counted. It
+ *   counts 1 on its own only when the colours already match (e.g. naming
+ *   a custom set that happens to equal a preset).
+ * - identity.logoUrl is excluded: logo upload/remove applies immediately
+ *   through its own endpoints and is synced into both copies.
+ */
+export function countConfigEdits(saved: SiteConfig, draft: SiteConfig): number {
+  let count = 0;
+  const leaf = (a: unknown, b: unknown) => {
+    if (a !== b) count += 1;
+  };
+  leaf(saved.identity.displayName, draft.identity.displayName);
+  leaf(saved.identity.exhibitionTitle, draft.identity.exhibitionTitle);
+  leaf(saved.identity.tagline, draft.identity.tagline);
+  leaf(saved.identity.bio, draft.identity.bio);
+  leaf(saved.identity.howToUse, draft.identity.howToUse);
+  const linkRows = Math.max(saved.identity.links.length, draft.identity.links.length);
+  for (let i = 0; i < linkRows; i += 1) {
+    const a = saved.identity.links[i];
+    const b = draft.identity.links[i];
+    if (!a || !b || a.label !== b.label || a.url !== b.url) count += 1;
+  }
+  let colorEdits = 0;
+  for (const key of Object.keys(saved.theme.colors) as ColorKey[]) {
+    if (saved.theme.colors[key] !== draft.theme.colors[key]) colorEdits += 1;
+  }
+  count += colorEdits;
+  if (colorEdits === 0) leaf(saved.theme.preset, draft.theme.preset);
+  leaf(saved.theme.fontPair, draft.theme.fontPair);
+  leaf(saved.theme.radius, draft.theme.radius);
+  for (const key of Object.keys(saved.labels) as Array<keyof SiteLabels>) {
+    leaf(saved.labels[key], draft.labels[key]);
+  }
+  for (const key of Object.keys(saved.features) as Array<keyof SiteFeatures>) {
+    leaf(saved.features[key], draft.features[key]);
+  }
+  return count;
+}
 
 function clone<T>(value: T): T {
   return JSON.parse(JSON.stringify(value)) as T;
@@ -146,13 +193,11 @@ export default function CustomizeTab({
   const [logoError, setLogoError] = useState<string | null>(null);
   const [logoMsg, setLogoMsg] = useState<string | null>(null);
 
-  const dirty = useMemo(
-    () =>
-      saved !== null &&
-      draft !== null &&
-      JSON.stringify(draft) !== JSON.stringify(saved),
+  const editCount = useMemo(
+    () => (saved !== null && draft !== null ? countConfigEdits(saved, draft) : 0),
     [saved, draft],
   );
+  const dirty = editCount > 0;
 
   const dirtyCallbackRef = useRef(onDirtyChange);
   dirtyCallbackRef.current = onDirtyChange;
@@ -219,7 +264,7 @@ export default function CustomizeTab({
 
   if (!draft || !saved) {
     return (
-      <div className="card admin-form">
+      <div className="card admin-form customize-section">
         <div className="alert alert-error" role="alert">
           {loadError ?? "Failed to load site settings."}
         </div>
@@ -414,28 +459,41 @@ export default function CustomizeTab({
     }
   }
 
-  const sectionHeader = (section: SectionKey, title: string) => (
-    <div className="section-header-row">
-      <h2>{title}</h2>
-      <button
-        type="button"
-        className="btn btn-secondary btn-sm"
-        aria-label={`Reset ${title} to defaults`}
-        onClick={() => resetSection(section)}
-      >
-        Reset to defaults
-      </button>
+  const sectionHeader = (
+    section: SectionKey,
+    title: string,
+    subtitle: string,
+    extra?: React.ReactNode,
+  ) => (
+    <div className="section-header-row customize-section-head">
+      <div className="customize-section-titles">
+        <h2>{title}</h2>
+        <p className="muted-text small-note">{subtitle}</p>
+      </div>
+      <div className="customize-section-actions">
+        {extra}
+        <button
+          type="button"
+          className="btn btn-secondary btn-sm customize-reset"
+          aria-label={`Reset ${title} to defaults`}
+          onClick={() => resetSection(section)}
+        >
+          Reset to defaults
+        </button>
+      </div>
     </div>
   );
 
   return (
-    <div className="customize-layout">
+    <div className="customize-layout customize-v1">
       <form className="customize-form" onSubmit={handleSave}>
         {/* ---------- Identity (includes the old About tab fields) ---------- */}
-        <section className="card admin-form" aria-label="Identity">
-          {sectionHeader("identity", "Identity")}
-          {onNavigate && (
-            <div className="form-actions">
+        <section className="card admin-form customize-section" aria-label="Identity">
+          {sectionHeader(
+            "identity",
+            "Identity",
+            "Artist details, exhibition title, and visitor guidance",
+            onNavigate ? (
               <button
                 type="button"
                 className="btn btn-secondary btn-sm"
@@ -444,7 +502,7 @@ export default function CustomizeTab({
                 <Eye size={14} strokeWidth={1.75} aria-hidden="true" />
                 Preview about page
               </button>
-            </div>
+            ) : undefined,
           )}
 
           <div className="form-grid-2">
@@ -560,7 +618,7 @@ export default function CustomizeTab({
             <span>Links</span>
             <div className="drafts-list">
               {draft.identity.links.map((link, idx) => (
-                <div key={idx} className="form-grid-2">
+                <div key={idx} className="form-grid-2 customize-link-row">
                   <input
                     type="text"
                     className="input"
@@ -624,8 +682,8 @@ export default function CustomizeTab({
         </section>
 
         {/* ---------- Theme ---------- */}
-        <section className="card admin-form" aria-label="Theme">
-          {sectionHeader("theme", "Theme")}
+        <section className="card admin-form customize-section" aria-label="Theme">
+          {sectionHeader("theme", "Theme", "Whole-card presets, custom palette, typography, and corner radius")}
 
           <div className="field">
             <span>Preset</span>
@@ -639,16 +697,54 @@ export default function CustomizeTab({
                     type="button"
                     className={`customize-preset${active ? " is-active" : ""}`}
                     aria-pressed={active}
+                    aria-label={`${label} preset. ${description}`}
                     onClick={() => choosePreset(preset)}
                   >
-                    <span className="customize-preset-swatches" aria-hidden="true">
-                      <span style={{ background: colors.background }} />
-                      <span style={{ background: colors.surface }} />
-                      <span style={{ background: colors.ink }} />
-                      <span style={{ background: colors.accent }} />
+                    <span
+                      className="customize-preset-mini"
+                      aria-hidden="true"
+                      style={{ background: colors.background, color: colors.ink }}
+                    >
+                      <span className="customize-preset-mini-meta">
+                        {draft.labels.homeMeta || "Home"}
+                      </span>
+                      <span className="customize-preset-mini-title">
+                        {draft.identity.displayName.trim() || label}
+                      </span>
+                      <span className="customize-preset-mini-collage">
+                        <span
+                          className="customize-preset-mini-mat is-back-left"
+                          style={{ background: colors.surface }}
+                        />
+                        <span
+                          className="customize-preset-mini-mat is-back-right"
+                          style={{ background: colors.surface }}
+                        />
+                        <span
+                          className="customize-preset-mini-mat is-hero"
+                          style={{ background: colors.surface }}
+                        >
+                          <span
+                            className="customize-preset-mini-stamp"
+                            style={{ background: colors.accent }}
+                          />
+                        </span>
+                      </span>
+                      <span
+                        className="customize-preset-mini-cta"
+                        style={{ background: colors.ink, color: colors.background }}
+                      >
+                        {draft.labels.scanCta}
+                      </span>
                     </span>
-                    <span className="customize-preset-name">{label}</span>
-                    <span className="customize-preset-desc">{description}</span>
+                    <span className="customize-preset-foot">
+                      <span className="customize-preset-name">{label}</span>
+                      {active ? (
+                        <span className="customize-preset-selected">Selected</span>
+                      ) : (
+                        <span className="customize-preset-desc">{description}</span>
+                      )}
+                    </span>
                   </button>
                 );
               })}
@@ -660,7 +756,7 @@ export default function CustomizeTab({
             )}
           </div>
 
-          <div className="form-grid-2">
+          <div className="customize-colors">
             {COLOR_FIELDS.map(({ key, label }) => (
               <div key={key} className="field">
                 <span>{label}</span>
@@ -730,14 +826,41 @@ export default function CustomizeTab({
               </select>
             </label>
           </div>
+
+          {(() => {
+            const inkRatio = contrastRatio(
+              draft.theme.colors.ink,
+              draft.theme.colors.background,
+            );
+            const accentRatio = contrastRatio(
+              draft.theme.colors.accent,
+              draft.theme.colors.background,
+            );
+            if (inkRatio === null || accentRatio === null) return null;
+            const pass = inkRatio >= 4.5 && accentRatio >= 4.5;
+            const fmt = (r: number) =>
+              `${r.toFixed(1)}:1 (AA ${r >= 4.5 ? "Pass" : "Fail"})`;
+            return (
+              <div
+                className={`customize-contrast-bar${pass ? "" : " is-fail"}`}
+                role="status"
+              >
+                <span className="customize-contrast-dot" aria-hidden="true" />
+                <span>
+                  Contrast check: Ink on Background {fmt(inkRatio)} · Accent{" "}
+                  {fmt(accentRatio)}
+                </span>
+                <span className="customize-contrast-note">
+                  {pass ? "No warnings" : "Below 4.5:1"}
+                </span>
+              </div>
+            );
+          })()}
         </section>
 
         {/* ---------- Labels ---------- */}
-        <section className="card admin-form" aria-label="Labels">
-          {sectionHeader("labels", "Labels")}
-          <p className="muted-text small-note">
-            The words visitors see. Rename the item to match what you show.
-          </p>
+        <section className="card admin-form customize-section" aria-label="Labels">
+          {sectionHeader("labels", "Labels", "Vocabulary and calls to action shown across your public pages")}
           <div className="form-grid-2">
             {LABEL_FIELDS.filter((f) => !f.multiline).map(
               ({ key, label, hint }) => (
@@ -768,8 +891,8 @@ export default function CustomizeTab({
         </section>
 
         {/* ---------- Features ---------- */}
-        <section className="card admin-form" aria-label="Features">
-          {sectionHeader("features", "Features")}
+        <section className="card admin-form customize-section" aria-label="Features">
+          {sectionHeader("features", "Features", "Enable or hide visitor-facing pages and attribution")}
           <div className="customize-toggles">
             {FEATURE_FIELDS.map(({ key, label, description }) => (
               <label key={key} className="customize-toggle">
@@ -793,14 +916,10 @@ export default function CustomizeTab({
             Uses the SAVED config, not the draft, so the printed sign
             always matches the live site. */}
         <section
-          className="card admin-form"
+          className="card admin-form customize-section"
           aria-label="QR sign"
           data-testid="qr-sign-slot"
         >
-          <p className="muted-text small-note">
-            Print this for the venue entrance or table. It uses your saved
-            name, labels and theme.
-          </p>
           <QrSign config={saved} />
         </section>
 
@@ -817,8 +936,14 @@ export default function CustomizeTab({
             </div>
           )}
           <div className="customize-savebar-row">
-            <span className="muted-text" role="status">
-              {dirty ? "Unsaved changes" : "All changes saved"}
+            <span
+              className={`customize-savebar-status${dirty ? " is-dirty" : ""}`}
+              role="status"
+            >
+              <span className="customize-savebar-dot" aria-hidden="true" />
+              {dirty
+                ? `Unsaved draft · ${editCount} edit${editCount === 1 ? "" : "s"}`
+                : "All changes saved"}
             </span>
             <button
               type="submit"
@@ -834,19 +959,25 @@ export default function CustomizeTab({
       {/* ---------- Live preview ---------- */}
       <aside className="customize-preview-pane" aria-label="Live preview">
         <div className="customize-preview-head">
-          <h2>Preview</h2>
-          <span className="muted-text small-note">
-            Home, phone width. Draft changes show here first; the public
-            site changes only after Save.
+          <div className="customize-preview-titles">
+            <h2>Live Preview</h2>
+            <span className="muted-text small-note">
+              Home, phone width. Draft changes show here before saving.
+            </span>
+          </div>
+          <span className="customize-preview-meta">
+            390 × 844{dirty ? " · draft" : ""}
           </span>
         </div>
-        <div
-          className="customize-preview"
-          style={themeCssVars(draft.theme) as React.CSSProperties}
-        >
-          <SiteConfigContext.Provider value={draft}>
-            <HomePage onNavigate={previewNavigate} />
-          </SiteConfigContext.Provider>
+        <div className="customize-preview-frame">
+          <div
+            className="customize-preview"
+            style={themeCssVars(draft.theme) as React.CSSProperties}
+          >
+            <SiteConfigContext.Provider value={draft}>
+              <HomePage onNavigate={previewNavigate} />
+            </SiteConfigContext.Provider>
+          </div>
         </div>
       </aside>
     </div>
