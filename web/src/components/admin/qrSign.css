@@ -9,6 +9,7 @@
 
 .qr-sign {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 16px;
   color: var(--a-text, #18181b);
   font-family: var(
@@ -96,7 +97,7 @@
 
 .qr-sign-layouts {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
 }
 
