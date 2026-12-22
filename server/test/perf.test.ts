@@ -206,9 +206,8 @@ describe("Performance, streaming, ETag, and security headers", () => {
       expect(manifestRes.headers.get("content-type")).toBe(
         "application/manifest+json; charset=utf-8"
       );
-      expect(manifestRes.headers.get("cache-control")).toBe(
-        "public, max-age=86400"
-      );
+      // Manifest is generated from site_config, so it revalidates.
+      expect(manifestRes.headers.get("cache-control")).toBe("no-cache");
 
       const iconRes = await app.request("/icon-192.png");
       expect(iconRes.status).toBe(200);

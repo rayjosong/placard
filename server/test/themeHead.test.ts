@@ -459,7 +459,7 @@ describe("app integration: themed index and generated manifest", () => {
       expect(res.headers.get("content-type")).toBe(
         "application/manifest+json; charset=utf-8"
       );
-      expect(res.headers.get("cache-control")).toBe("public, max-age=86400");
+      expect(res.headers.get("cache-control")).toBe("no-cache");
       const manifest = (await res.json()) as ReturnType<typeof buildWebManifest>;
       expect(manifest.name).toBe("Your Name");
       expect(manifest.short_name).toBe("Your Name");

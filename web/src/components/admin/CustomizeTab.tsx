@@ -22,6 +22,7 @@ import {
   type ThemePreset,
 } from "../../siteConfig";
 import HomePage from "../../pages/HomePage";
+import QrSign from "./QrSign";
 import type { RouteState } from "../../lib/router";
 
 interface CustomizeTabProps {
@@ -789,18 +790,18 @@ export default function CustomizeTab({
         </section>
 
         {/* ---------- QR sign (issue 5) ----------
-            Integration slot: QrSign mounts here, receiving the SAVED
-            config (not the draft): <QrSign config={saved} /> */}
+            Uses the SAVED config, not the draft, so the printed sign
+            always matches the live site. */}
         <section
           className="card admin-form"
           aria-label="QR sign"
           data-testid="qr-sign-slot"
         >
-          <h2>QR sign</h2>
           <p className="muted-text small-note">
-            The printable QR sign generator lands here in a follow-up. It
-            will use your saved name, labels and theme.
+            Print this for the venue entrance or table. It uses your saved
+            name, labels and theme.
           </p>
+          <QrSign config={saved} />
         </section>
 
         {/* ---------- Save bar ---------- */}
