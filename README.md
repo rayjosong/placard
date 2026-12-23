@@ -227,8 +227,8 @@ and isolated namespaces per embedding model. Details in
 ## Hosted setup and support
 
 Placard is open source and free to self host. If you would rather not
-run servers before an event, a small number of hosted pilots are open
-for booths, galleries and exhibitions. A pilot includes hosted setup,
+run servers before an event, a small number of hosted pilot slots
+open in January 2027 for booths, galleries and exhibitions. A pilot includes hosted setup,
 catalogue import, QR signage, analytics and support during the run of
 your event, and it starts with a short conversation about your venue
 and catalogue before anything is agreed or charged.
