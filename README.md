@@ -227,10 +227,16 @@ and isolated namespaces per embedding model. Details in
 ## Hosted setup and support
 
 Placard is open source and free to self host. If you would rather not
-run servers before an event, hosted setup is available: catalogue
-import, QR signage, analytics and support during the run of your booth
-or exhibition. Open an issue or contact the maintainer to discuss a
-pilot.
+run servers before an event, a small number of hosted pilots are open
+for booths, galleries and exhibitions. A pilot includes hosted setup,
+catalogue import, QR signage, analytics and support during the run of
+your event, and it starts with a short conversation about your venue
+and catalogue before anything is agreed or charged.
+
+To start, open a
+[hosted pilot issue](https://github.com/rayjosong/placard/issues/new?template=pilot.md)
+with your event dates and catalogue size. The maintainer replies there
+to arrange the conversation.
 
 ## Contributing
 
