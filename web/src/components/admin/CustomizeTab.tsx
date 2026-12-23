@@ -23,6 +23,7 @@ import {
 } from "../../siteConfig";
 import HomePage from "../../pages/HomePage";
 import QrSign from "./QrSign";
+import SiteConfigTransfer from "./SiteConfigTransfer";
 import "./customize.css";
 import type { RouteState } from "../../lib/router";
 
@@ -406,6 +407,15 @@ export default function CustomizeTab({
     }
   };
 
+  const handleImportConfig = (config: SiteConfig) => {
+    // Import loads into the draft only. The preview updates, the
+    // dirty count reflects the change, and Save persists through the
+    // usual PATCH. Server warnings described the old colours.
+    touch();
+    setServerWarnings([]);
+    setDraft(clone(config));
+  };
+
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     setSaving(true);
@@ -448,14 +458,22 @@ export default function CustomizeTab({
 
   const clientWarnings: Partial<Record<ColorKey, string>> = {};
   for (const key of ["ink", "accent"] as const) {
-    const ratio = contrastRatio(
-      draft.theme.colors[key],
-      draft.theme.colors.background,
-    );
-    if (ratio !== null && ratio < 4.5) {
+    const failures: string[] = [];
+    for (const ground of ["background", "surface"] as const) {
+      const ratio = contrastRatio(
+        draft.theme.colors[key],
+        draft.theme.colors[ground],
+      );
+      if (ratio !== null && ratio < 4.5) {
+        failures.push(
+          `Low contrast on the ${ground} (${ratio.toFixed(1)}:1).`,
+        );
+      }
+    }
+    if (failures.length > 0) {
       clientWarnings[key] =
-        `Low contrast on the background (${ratio.toFixed(1)}:1). ` +
-        "Aim for at least 4.5:1 so visitors can read it.";
+        failures.join(" ") +
+        " Aim for at least 4.5:1 so visitors can read it.";
     }
   }
 
@@ -828,27 +846,48 @@ export default function CustomizeTab({
           </div>
 
           {(() => {
-            const inkRatio = contrastRatio(
-              draft.theme.colors.ink,
-              draft.theme.colors.background,
+            const ratios = {
+              inkOnBackground: contrastRatio(
+                draft.theme.colors.ink,
+                draft.theme.colors.background,
+              ),
+              accentOnBackground: contrastRatio(
+                draft.theme.colors.accent,
+                draft.theme.colors.background,
+              ),
+              inkOnSurface: contrastRatio(
+                draft.theme.colors.ink,
+                draft.theme.colors.surface,
+              ),
+              accentOnSurface: contrastRatio(
+                draft.theme.colors.accent,
+                draft.theme.colors.surface,
+              ),
+            };
+            if (Object.values(ratios).some((r) => r === null)) return null;
+            const pass = Object.values(ratios).every(
+              (r) => r !== null && r >= 4.5,
             );
-            const accentRatio = contrastRatio(
-              draft.theme.colors.accent,
-              draft.theme.colors.background,
-            );
-            if (inkRatio === null || accentRatio === null) return null;
-            const pass = inkRatio >= 4.5 && accentRatio >= 4.5;
-            const fmt = (r: number) =>
-              `${r.toFixed(1)}:1 (AA ${r >= 4.5 ? "Pass" : "Fail"})`;
+            const fmt = (r: number | null) =>
+              r === null
+                ? ""
+                : `${r.toFixed(1)}:1 (AA ${r >= 4.5 ? "Pass" : "Fail"})`;
             return (
               <div
                 className={`customize-contrast-bar${pass ? "" : " is-fail"}`}
                 role="status"
               >
                 <span className="customize-contrast-dot" aria-hidden="true" />
-                <span>
-                  Contrast check: Ink on Background {fmt(inkRatio)} · Accent{" "}
-                  {fmt(accentRatio)}
+                <span className="customize-contrast-readout">
+                  <span>
+                    Contrast check: Ink on Background{" "}
+                    {fmt(ratios.inkOnBackground)} · Accent{" "}
+                    {fmt(ratios.accentOnBackground)}
+                  </span>
+                  <span>
+                    Ink on Surface {fmt(ratios.inkOnSurface)} · Accent{" "}
+                    {fmt(ratios.accentOnSurface)}
+                  </span>
                 </span>
                 <span className="customize-contrast-note">
                   {pass ? "No warnings" : "Below 4.5:1"}
@@ -910,6 +949,20 @@ export default function CustomizeTab({
               </label>
             ))}
           </div>
+        </section>
+
+        {/* ---------- Backup and transfer ---------- */}
+        <section
+          className="card admin-form customize-section"
+          aria-label="Backup and transfer"
+        >
+          <SiteConfigTransfer
+            saved={saved}
+            draft={draft}
+            dirty={dirty}
+            disabled={saving}
+            onImport={handleImportConfig}
+          />
         </section>
 
         {/* ---------- QR sign (issue 5) ----------

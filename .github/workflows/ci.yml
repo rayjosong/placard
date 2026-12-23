@@ -9,13 +9,20 @@ on:
     - cron: "0 18 * * *"
   workflow_dispatch:
 
+# CI only reads the repo; no step needs write access to the token.
+permissions:
+  contents: read
+
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}-${{ github.event.pull_request.number }}
-  cancel-in-progress: true
+  # Cancel superseded PR runs, but never cancel a main/scheduled run:
+  # a cancelled main run would leave that commit with no CI verdict.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   build-and-test:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -29,20 +36,26 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      # Root scripts fan out to both workspaces: typecheck and test run
+      # server then web, build runs web then server.
       - name: Typecheck
         run: npm run typecheck
 
+      # npm test = server suite + web suite. The real-model DINOv2 e2e
+      # test is excluded from the default server suite (see
+      # server/vitest.config.ts) because it downloads an ONNX model from
+      # Hugging Face on a cold cache; the test-e2e job below runs it
+      # nightly / on demand instead of on every PR.
       - name: Test
         run: npm test
 
-      # test:e2e is skipped on PRs: it downloads the ONNX DINOv2 model from
-      # Hugging Face (~large download), which is too slow for every PR.
       - name: Build
         run: npm run build
 
   test-e2e:
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -53,10 +66,13 @@ jobs:
           node-version: 22
           cache: npm
 
+      # The e2e test sets the transformers cacheDir to <repo>/data/models
+      # (server/test/e2e.localDinov2.test.ts), not ~/.cache/huggingface,
+      # so cache that path or the model re-downloads every run.
       - name: Cache Hugging Face models
         uses: actions/cache@v4
         with:
-          path: ~/.cache/huggingface
+          path: data/models
           key: hf-models-${{ hashFiles('package-lock.json') }}
 
       - name: Install dependencies

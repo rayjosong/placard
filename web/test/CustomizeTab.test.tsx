@@ -238,6 +238,40 @@ describe("CustomizeTab", () => {
     expect(screen.queryByText(/low contrast/i)).toBeNull();
   });
 
+  it("contrast readout shows background and surface ratios", async () => {
+    await renderTab();
+
+    // Default Paper: ink/accent pass AA on background and on surface.
+    expect(document.body.textContent).toContain(
+      "Contrast check: Ink on Background 16.3:1 (AA Pass) · Accent 4.7:1 (AA Pass)",
+    );
+    expect(document.body.textContent).toContain(
+      "Ink on Surface 17.5:1 (AA Pass) · Accent 5.1:1 (AA Pass)",
+    );
+    expect(screen.getByText(/no warnings/i)).toBeTruthy();
+  });
+
+  it("warns live when contrast fails on the surface only and clears it when fixed", async () => {
+    await renderTab();
+
+    // Pale surface: accent still passes on the background, fails on surface.
+    fireEvent.change(screen.getByLabelText(/surface hex/i), {
+      target: { value: "#e8e2d4" },
+    });
+    expect(screen.getByText(/low contrast on the surface \(3\.9:1\)/i)).toBeTruthy();
+    expect(screen.queryByText(/low contrast on the background/i)).toBeNull();
+    expect(document.body.textContent).toContain(
+      "Ink on Surface 13.5:1 (AA Pass) · Accent 3.9:1 (AA Fail)",
+    );
+    expect(screen.getByText(/below 4\.5:1/i)).toBeTruthy();
+
+    fireEvent.change(screen.getByLabelText(/surface hex/i), {
+      target: { value: "#ffffff" },
+    });
+    expect(screen.queryByText(/low contrast/i)).toBeNull();
+    expect(screen.getByText(/no warnings/i)).toBeTruthy();
+  });
+
   it("reset restores section defaults in the form only", async () => {
     await renderTab();
 

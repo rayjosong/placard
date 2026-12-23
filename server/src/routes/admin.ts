@@ -4,6 +4,7 @@ import path from "node:path";
 import AdmZip from "adm-zip";
 import { parse as parseCsv } from "csv-parse/sync";
 import { Hono } from "hono";
+import sharp from "sharp";
 import { bodyLimit } from "hono/body-limit";
 import {
   clearAdminSessionCookie,
@@ -238,6 +239,48 @@ function detectLogoExtension(buf: Buffer): ".png" | ".jpg" | ".webp" | null {
     return ".webp";
   }
   return null;
+}
+
+/** Logo dimension cap per side; logos never need print resolution. */
+export const MAX_LOGO_DIMENSION = 4096;
+/** Logo pixel cap (16 megapixels), enforced during decode. */
+export const MAX_LOGO_PIXELS = 16 * 1024 * 1024;
+
+/**
+ * Decode and re-encode an uploaded logo. Magic bytes alone let polyglot
+ * files (valid header, hostile payload) and metadata-laden images through
+ * verbatim; re-encoding with sharp proves the bytes are a real image of
+ * the detected format, strips EXIF and other metadata, bakes orientation,
+ * and drops any trailing payload. Animated images keep their first frame.
+ * Returns null for corrupt, truncated, spoofed or oversized images.
+ */
+async function reencodeLogo(
+  buf: Buffer,
+  ext: ".png" | ".jpg" | ".webp"
+): Promise<Buffer | null> {
+  const expectedFormat = ext === ".jpg" ? "jpeg" : ext.slice(1);
+  try {
+    const image = sharp(buf, {
+      failOn: "error",
+      limitInputPixels: MAX_LOGO_PIXELS,
+    });
+    const meta = await image.metadata();
+    if (meta.format !== expectedFormat) return null;
+    if (
+      !meta.width ||
+      !meta.height ||
+      meta.width > MAX_LOGO_DIMENSION ||
+      meta.height > MAX_LOGO_DIMENSION
+    ) {
+      return null;
+    }
+    const pipeline = image.rotate();
+    if (ext === ".png") return await pipeline.png().toBuffer();
+    if (ext === ".jpg") return await pipeline.jpeg({ quality: 90 }).toBuffer();
+    return await pipeline.webp({ quality: 90 }).toBuffer();
+  } catch {
+    return null;
+  }
 }
 
 /**
@@ -782,13 +825,20 @@ export function createAdminRoutes(deps: AppDeps): Hono {
         400
       );
     }
+    const reencoded = await reencodeLogo(buf, ext);
+    if (!reencoded) {
+      return c.json(
+        { error: "Logo must be a valid PNG, JPG or WebP image" },
+        400
+      );
+    }
 
     const previousLogoUrl = readSiteConfig(db).identity.logoUrl;
     const brandingDir = path.join(config.uploadsDir, "branding");
     await fs.mkdir(brandingDir, { recursive: true });
     const filename = `${crypto.randomUUID()}${ext}`;
     const filePath = path.join(brandingDir, filename);
-    await fs.writeFile(filePath, buf);
+    await fs.writeFile(filePath, reencoded);
     let updated;
     try {
       updated = setSiteLogoUrl(db, `/media/branding/${filename}`);

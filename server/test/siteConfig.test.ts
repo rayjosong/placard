@@ -266,12 +266,46 @@ describe("writeSiteConfig merge and validation", () => {
       },
     });
     expect(config.theme.colors.ink).toBe("#f5f0e6");
-    expect(warnings).toHaveLength(2);
+    // Ink and accent fail on the background and on the default white
+    // surface; background warnings keep their original wording and order.
+    expect(warnings).toHaveLength(4);
     expect(warnings[0]).toContain("theme.colors.ink");
+    expect(warnings[0]).toContain("on theme.colors.background");
     expect(warnings[0]).toContain("4.5:1");
     expect(warnings[1]).toContain("theme.colors.accent");
+    expect(warnings[1]).toContain("on theme.colors.background");
+    expect(warnings[2]).toContain("theme.colors.ink");
+    expect(warnings[2]).toContain("on theme.colors.surface");
+    expect(warnings[3]).toContain("theme.colors.accent");
+    expect(warnings[3]).toContain("on theme.colors.surface");
     expect(readSiteConfig(db).theme.colors.accent).toBe("#efe9db");
     db.close();
+  });
+
+  it("warns when contrast passes on the background but fails on the surface", () => {
+    const db = freshDb();
+    // Default Paper ink/accent pass on the background; a pale surface
+    // drops only the accent below AA there.
+    const { warnings } = writeSiteConfig(db, {
+      theme: { colors: { surface: "#e8e2d4" } },
+    });
+    expect(warnings).toEqual([
+      "theme.colors.accent on theme.colors.surface contrast is 3.91:1, below the WCAG AA minimum of 4.5:1",
+    ]);
+    db.close();
+  });
+
+  it("no contrast warnings when ink and accent pass on background and surface", () => {
+    for (const preset of Object.keys(THEME_PRESETS) as Array<
+      keyof typeof THEME_PRESETS
+    >) {
+      const config: SiteConfig = JSON.parse(
+        JSON.stringify(DEFAULT_SITE_CONFIG)
+      );
+      config.theme.preset = preset;
+      config.theme.colors = { ...THEME_PRESETS[preset] };
+      expect(contrastWarnings(config)).toEqual([]);
+    }
   });
 
   const invalidPatches: Array<[string, unknown, string]> = [
@@ -412,28 +446,17 @@ async function loginAdmin(
 }
 
 /**
- * Minimal buffers carrying only the magic bytes the logo endpoint checks
- * (it never decodes the image), so these tests stay light.
+ * Real 2x2 images (the logo endpoint decodes and re-encodes uploads,
+ * so magic-bytes-only buffers are rejected).
  */
-function tinyImage(format: "png" | "jpeg" | "webp"): Buffer {
-  if (format === "png") {
-    return Buffer.concat([
-      Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
-      Buffer.alloc(64, 1),
-    ]);
-  }
-  if (format === "jpeg") {
-    return Buffer.concat([
-      Buffer.from([0xff, 0xd8, 0xff, 0xe0]),
-      Buffer.alloc(64, 2),
-    ]);
-  }
-  return Buffer.concat([
-    Buffer.from("RIFF", "ascii"),
-    Buffer.from([64, 0, 0, 0]),
-    Buffer.from("WEBP", "ascii"),
-    Buffer.alloc(64, 3),
-  ]);
+const TINY_IMAGES = {
+  png: "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAACXBIWXMAAAPoAAAD6AG1e1JrAAAAEUlEQVQImWM4bqfzH4QZYAwATaYIwTE+R1EAAAAASUVORK5CYII=",
+  jpeg: "/9j/2wBDAAYEBQYFBAYGBQYHBwYIChAKCgkJChQODwwQFxQYGBcUFhYaHSUfGhsjHBYWICwgIyYnKSopGR8tMC0oMCUoKSj/2wBDAQcHBwoIChMKChMoGhYaKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCj/wAARCAACAAIDASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAb/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/8QAFQEBAQAAAAAAAAAAAAAAAAAABgf/xAAUEQEAAAAAAAAAAAAAAAAAAAAA/9oADAMBAAIRAxEAPwCbAGlQf//Z",
+  webp: "UklGRjoAAABXRUJQVlA4IC4AAADQAQCdASoCAAIAAUAmJaACdLoB+AADsAD+7c7f/izkYjs83/2ln6Vj6Vj+FQAA",
+} as const;
+
+function tinyImage(format: keyof typeof TINY_IMAGES): Buffer {
+  return Buffer.from(TINY_IMAGES[format], "base64");
 }
 
 describe("site config API", () => {
@@ -597,7 +620,9 @@ describe("site config API", () => {
     const served = await app.request(firstUrl);
     expect(served.status).toBe(200);
     expect(served.headers.get("content-type")).toBe("image/png");
-    expect(Buffer.from(await served.arrayBuffer())).toEqual(png);
+    const servedBytes = Buffer.from(await served.arrayBuffer());
+    // Stored bytes are the server re-encode, not the upload verbatim.
+    expect(servedBytes.subarray(0, 8)).toEqual(png.subarray(0, 8));
 
     // Replace with a JPEG (mislabelled as .png: magic bytes decide).
     const jpg = tinyImage("jpeg");
