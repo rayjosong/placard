@@ -100,5 +100,6 @@ Honest edges of the current release:
   shipped.
 - No custom CSS or plugins. If the presets and colour fields cannot
   express your look, open an issue describing the venue.
-- Catalogue import exists; full-site export does not yet. Back up the
-  `data/` folder to move or restore a venue.
+- Site config export/import exists (Customize tab, JSON; logo must be
+  re-uploaded after import). Catalogue and full-site export do not
+  yet. Back up the `data/` folder to move or restore a venue.
