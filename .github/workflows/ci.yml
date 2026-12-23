@@ -70,7 +70,7 @@ jobs:
       # (server/test/e2e.localDinov2.test.ts), not ~/.cache/huggingface,
       # so cache that path or the model re-downloads every run.
       - name: Cache Hugging Face models
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: data/models
           key: hf-models-${{ hashFiles('package-lock.json') }}
