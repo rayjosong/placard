@@ -341,6 +341,12 @@
   background: var(--a-warn);
 }
 
+.admin-page .customize-v1 .customize-contrast-readout {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
 .admin-page .customize-v1 .customize-contrast-note {
   margin-left: auto;
   flex-shrink: 0;

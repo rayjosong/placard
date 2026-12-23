@@ -416,21 +416,30 @@ export function contrastRatio(foreground: string, background: string): number {
   return (lighter + 0.05) / (darker + 0.05);
 }
 
-/** WCAG AA warnings (never errors) for ink/accent on background. */
+/**
+ * WCAG AA warnings (never errors) for ink/accent on background and on
+ * surface. Background warnings come first, in their original wording.
+ */
 export function contrastWarnings(config: SiteConfig): string[] {
   const warnings: string[] = [];
-  const { background, ink, accent } = config.theme.colors;
-  const inkRatio = contrastRatio(ink, background);
-  if (inkRatio < 4.5) {
-    warnings.push(
-      `theme.colors.ink on theme.colors.background contrast is ${inkRatio.toFixed(2)}:1, below the WCAG AA minimum of 4.5:1`
-    );
-  }
-  const accentRatio = contrastRatio(accent, background);
-  if (accentRatio < 4.5) {
-    warnings.push(
-      `theme.colors.accent on theme.colors.background contrast is ${accentRatio.toFixed(2)}:1, below the WCAG AA minimum of 4.5:1`
-    );
+  const { background, surface, ink, accent } = config.theme.colors;
+  const grounds = [
+    ["background", background],
+    ["surface", surface],
+  ] as const;
+  const foregrounds = [
+    ["ink", ink],
+    ["accent", accent],
+  ] as const;
+  for (const [groundName, ground] of grounds) {
+    for (const [foregroundName, foreground] of foregrounds) {
+      const ratio = contrastRatio(foreground, ground);
+      if (ratio < 4.5) {
+        warnings.push(
+          `theme.colors.${foregroundName} on theme.colors.${groundName} contrast is ${ratio.toFixed(2)}:1, below the WCAG AA minimum of 4.5:1`
+        );
+      }
+    }
   }
   return warnings;
 }

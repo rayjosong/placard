@@ -470,16 +470,36 @@ describe("manifest, logo serving and contrast maths", () => {
     });
     const cookie = login.headers.get("set-cookie")!.split(";")[0];
 
-    // PNG magic bytes plus an HTML payload: magic decides the type,
-    // and the serve headers must stop browsers sniffing it as HTML.
+    // PNG magic bytes plus an HTML payload is not a decodable image:
+    // the re-encode step rejects it outright.
     const polyglot = Buffer.concat([
       Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
       Buffer.from("<script>alert(1)</script>", "utf8"),
     ]);
+    const badForm = new FormData();
+    badForm.append(
+      "logo",
+      new File([new Uint8Array(polyglot)], "../../evil.html", {
+        type: "text/html",
+      })
+    );
+    const rejected = await app.request("/api/admin/site/logo", {
+      method: "POST",
+      headers: { Cookie: cookie },
+      body: badForm,
+    });
+    expect(rejected.status).toBe(400);
+
+    // A real PNG (mislabelled name/type: content decides) is stored
+    // re-encoded and served with anti-sniffing headers.
+    const png = Buffer.from(
+      "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAACXBIWXMAAAPoAAAD6AG1e1JrAAAAEUlEQVQImWM4bqfzH4QZYAwATaYIwTE+R1EAAAAASUVORK5CYII=",
+      "base64"
+    );
     const form = new FormData();
     form.append(
       "logo",
-      new File([new Uint8Array(polyglot)], "../../evil.html", {
+      new File([new Uint8Array(png)], "../../evil.html", {
         type: "text/html",
       })
     );
