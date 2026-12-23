@@ -2,10 +2,12 @@
 
 ## Reporting a vulnerability
 
-Please do not open a public issue for security problems. Contact the
-maintainer privately through GitHub and include steps to reproduce, the
-version or commit, and the impact you observed. You will get an
-acknowledgement within a few days.
+Please do not open a public issue for security problems. Report them
+privately through GitHub's private vulnerability reporting:
+https://github.com/rayjosong/placard/security/advisories/new
+
+Include steps to reproduce, the version or commit, and the impact you
+observed. You will get an acknowledgement within a few days.
 
 ## Deployment notes for self hosters
 
