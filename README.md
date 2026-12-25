@@ -247,6 +247,11 @@ to arrange the conversation.
 See [CONTRIBUTING.md](CONTRIBUTING.md). Security reports go through
 [SECURITY.md](SECURITY.md), not public issues.
 
+## Support
+
+If Placard helped your booth, you can support its development:
+https://buymeacoffee.com/crimpkey
+
 ## Licence
 
 Placard is licensed under the GNU Affero General Public License v3.0
