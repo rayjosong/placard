@@ -9,6 +9,10 @@ exhibitions. Place one QR code at the entrance or table. Visitors scan it,
 point their phone at any piece, confirm the match, and read the story
 behind that work. No app download. No QR sticker on every item.
 
+[![Placard 30-second demo](docs/images/placard-demo-poster.jpg)](docs/images/placard-demo.mp4)
+
+**[▶ Watch the 30-second demo (MP4, with audio)](docs/images/placard-demo.mp4)** · <sub>Music: Sascha Ende, ende.app (CC BY 4.0) · SFX: Kenney.nl (CC0)</sub>
+
 ## Why not a QR code on every piece?
 
 Stickers clutter the work, fall off, and need reprinting every time a
