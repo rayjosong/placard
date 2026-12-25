@@ -126,7 +126,7 @@ describe("Service Worker caching (public/sw.js)", () => {
     const res = await dispatchFetch(req);
     expect(res?.status).toBe(206);
     await new Promise((r) => setTimeout(r, 0));
-    const mediaCache = cacheMap.get("art-booth-media-v1");
+    const mediaCache = cacheMap.get("placard-media-v1");
     expect(mediaCache).toBeUndefined();
   });
 
@@ -141,7 +141,7 @@ describe("Service Worker caching (public/sw.js)", () => {
       await new Promise((r) => setTimeout(r, 0));
     }
 
-    const mediaCache = cacheMap.get("art-booth-media-v1");
+    const mediaCache = cacheMap.get("placard-media-v1");
     expect(mediaCache).toBeDefined();
     expect(mediaCache!.store.size).toBe(120);
     expect(mediaCache!.store.has("https://booth.test/media/img-0.webp")).toBe(false);
@@ -156,7 +156,7 @@ describe("Service Worker caching (public/sw.js)", () => {
     const first = await dispatchFetch(new Request(url));
     expect(await first?.text()).toBe("js-code");
     await new Promise((r) => setTimeout(r, 0));
-    expect(cacheMap.get("art-booth-app-v2")?.store.has(url)).toBe(true);
+    expect(cacheMap.get("placard-app-v1")?.store.has(url)).toBe(true);
 
     const second = await dispatchFetch(new Request(url));
     expect(await second?.text()).toBe("js-code");
@@ -172,5 +172,21 @@ describe("Service Worker caching (public/sw.js)", () => {
       await dispatchFetch(new Request("https://booth.test/api/scan"))
     ).toBeUndefined();
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("caches 200 /api/site responses in APP_CACHE", async () => {
+    const { dispatchFetch, fetchMock, cacheMap } = createSwHarness();
+    fetchMock.mockResolvedValueOnce(
+      new Response(JSON.stringify({ version: 1 }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      }),
+    );
+
+    const url = "https://booth.test/api/site";
+    const res = await dispatchFetch(new Request(url));
+    expect(res?.status).toBe(200);
+    await new Promise((r) => setTimeout(r, 0));
+    expect(cacheMap.get("placard-app-v1")?.store.has(url)).toBe(true);
   });
 });

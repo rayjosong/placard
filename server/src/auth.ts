@@ -116,18 +116,23 @@ export function requireAdmin(secret: string): MiddlewareHandler {
   };
 }
 
-export function getClientIp(c: Context): string {
-  const cfConnectingIp = c.req.header("cf-connecting-ip")?.trim();
-  if (cfConnectingIp) return cfConnectingIp;
+export function getClientIp(
+  c: Context,
+  options?: { trustProxy?: boolean }
+): string {
+  if (options?.trustProxy === true) {
+    const cfConnectingIp = c.req.header("cf-connecting-ip")?.trim();
+    if (cfConnectingIp) return cfConnectingIp;
 
-  const forwardedFor = c.req.header("x-forwarded-for");
-  if (forwardedFor) {
-    const first = forwardedFor.split(",")[0]?.trim();
-    if (first) return first;
+    const forwardedFor = c.req.header("x-forwarded-for");
+    if (forwardedFor) {
+      const first = forwardedFor.split(",")[0]?.trim();
+      if (first) return first;
+    }
+
+    const realIp = c.req.header("x-real-ip")?.trim();
+    if (realIp) return realIp;
   }
-
-  const realIp = c.req.header("x-real-ip")?.trim();
-  if (realIp) return realIp;
 
   const env = c.env as { incoming?: { socket?: { remoteAddress?: string } } } | undefined;
   const remoteAddr = env?.incoming?.socket?.remoteAddress?.trim();
@@ -141,21 +146,29 @@ interface RateLimitEntry {
   resetAt: number;
 }
 
+const DEFAULT_RATE_LIMITER_MAX_ENTRIES = 10_000;
+
 export interface LoginRateLimiterOptions {
   maxAttempts?: number;
   windowMs?: number;
+  maxEntries?: number;
   now?: () => number;
 }
 
 export class LoginRateLimiter {
   private readonly maxAttempts: number;
   private readonly windowMs: number;
+  private readonly maxEntries: number;
   private readonly now: () => number;
   private readonly attempts = new Map<string, RateLimitEntry>();
 
   constructor(options: LoginRateLimiterOptions = {}) {
     this.maxAttempts = options.maxAttempts ?? 10;
     this.windowMs = options.windowMs ?? 15 * 60 * 1000;
+    this.maxEntries = Math.max(
+      1,
+      Math.floor(options.maxEntries ?? DEFAULT_RATE_LIMITER_MAX_ENTRIES)
+    );
     this.now = options.now ?? Date.now;
   }
 
@@ -184,7 +197,10 @@ export class LoginRateLimiter {
   recordFailure(ip: string, nowMs = this.now()): void {
     const existing = this.attempts.get(ip);
     if (!existing || nowMs >= existing.resetAt) {
-      this.pruneExpired(nowMs);
+      if (existing) {
+        this.attempts.delete(ip);
+      }
+      this.ensureCapacity(nowMs);
       this.attempts.set(ip, {
         count: 1,
         resetAt: nowMs + this.windowMs,
@@ -198,12 +214,18 @@ export class LoginRateLimiter {
     this.attempts.delete(ip);
   }
 
-  private pruneExpired(nowMs: number): void {
-    if (this.attempts.size < 1000) return;
-    for (const [key, entry] of this.attempts.entries()) {
-      if (nowMs >= entry.resetAt) {
-        this.attempts.delete(key);
+  private ensureCapacity(nowMs: number): void {
+    if (this.attempts.size >= 1000 || this.attempts.size >= this.maxEntries) {
+      for (const [key, entry] of this.attempts.entries()) {
+        if (nowMs >= entry.resetAt) {
+          this.attempts.delete(key);
+        }
       }
+    }
+    while (this.attempts.size >= this.maxEntries) {
+      const oldestKey = this.attempts.keys().next().value;
+      if (oldestKey === undefined) break;
+      this.attempts.delete(oldestKey);
     }
   }
 }
@@ -211,18 +233,24 @@ export class LoginRateLimiter {
 export interface ScanRateLimiterOptions {
   maxRequests?: number;
   windowMs?: number;
+  maxEntries?: number;
   now?: () => number;
 }
 
 export class ScanRateLimiter {
   private readonly maxRequests: number;
   private readonly windowMs: number;
+  private readonly maxEntries: number;
   private readonly now: () => number;
   private readonly requests = new Map<string, RateLimitEntry>();
 
   constructor(options: ScanRateLimiterOptions = {}) {
     this.maxRequests = options.maxRequests ?? 120;
     this.windowMs = options.windowMs ?? 60 * 1000;
+    this.maxEntries = Math.max(
+      1,
+      Math.floor(options.maxEntries ?? DEFAULT_RATE_LIMITER_MAX_ENTRIES)
+    );
     this.now = options.now ?? Date.now;
   }
 
@@ -251,7 +279,10 @@ export class ScanRateLimiter {
   record(ip: string, nowMs = this.now()): void {
     const existing = this.requests.get(ip);
     if (!existing || nowMs >= existing.resetAt) {
-      this.pruneExpired(nowMs);
+      if (existing) {
+        this.requests.delete(ip);
+      }
+      this.ensureCapacity(nowMs);
       this.requests.set(ip, {
         count: 1,
         resetAt: nowMs + this.windowMs,
@@ -261,12 +292,18 @@ export class ScanRateLimiter {
     existing.count += 1;
   }
 
-  private pruneExpired(nowMs: number): void {
-    if (this.requests.size < 1000) return;
-    for (const [key, entry] of this.requests.entries()) {
-      if (nowMs >= entry.resetAt) {
-        this.requests.delete(key);
+  private ensureCapacity(nowMs: number): void {
+    if (this.requests.size >= 1000 || this.requests.size >= this.maxEntries) {
+      for (const [key, entry] of this.requests.entries()) {
+        if (nowMs >= entry.resetAt) {
+          this.requests.delete(key);
+        }
       }
+    }
+    while (this.requests.size >= this.maxEntries) {
+      const oldestKey = this.requests.keys().next().value;
+      if (oldestKey === undefined) break;
+      this.requests.delete(oldestKey);
     }
   }
 }

@@ -24,16 +24,33 @@ import {
 
 interface Options {
   dataDir: string;
-  dateSgt: string;
+  date: string;
+  utcOffsetMinutes: number;
   sessions: number;
   append: boolean;
   allowNonSeedDir: boolean;
 }
 
+function getUtcOffsetMinutes(): number {
+  const raw = process.env.ANALYTICS_UTC_OFFSET_MINUTES;
+  if (raw === undefined || raw.trim() === "") return 0;
+  const parsed = Number(raw);
+  if (!Number.isInteger(parsed) || parsed < -720 || parsed > 840) {
+    throw new Error(
+      `ANALYTICS_UTC_OFFSET_MINUTES must be an integer between -720 and 840 (got ${raw})`
+    );
+  }
+  return parsed;
+}
+
 function parseArgs(argv: string[]): Options {
+  const utcOffsetMinutes = getUtcOffsetMinutes();
   const opts: Options = {
     dataDir: "./data-seed-analytics",
-    dateSgt: new Date(Date.now() + 8 * 3600 * 1000).toISOString().slice(0, 10),
+    date: new Date(Date.now() + utcOffsetMinutes * 60_000)
+      .toISOString()
+      .slice(0, 10),
+    utcOffsetMinutes,
     sessions: 300,
     append: false,
     allowNonSeedDir: false,
@@ -41,7 +58,7 @@ function parseArgs(argv: string[]): Options {
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
     if (arg === "--data-dir") opts.dataDir = argv[++i];
-    else if (arg === "--date") opts.dateSgt = argv[++i];
+    else if (arg === "--date") opts.date = argv[++i];
     else if (arg === "--sessions") opts.sessions = Number(argv[++i]);
     else if (arg === "--append") opts.append = true;
     else if (arg === "--allow-non-seed-dir") opts.allowNonSeedDir = true;
@@ -54,8 +71,10 @@ function parseArgs(argv: string[]): Options {
       throw new Error(`Unknown argument: ${arg}`);
     }
   }
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(opts.dateSgt)) {
-    throw new Error("--date must be YYYY-MM-DD (Asia/Singapore)");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(opts.date)) {
+    throw new Error(
+      `--date must be YYYY-MM-DD (UTC offset ${opts.utcOffsetMinutes}m)`
+    );
   }
   if (!Number.isFinite(opts.sessions) || opts.sessions < 1 || opts.sessions > 10000) {
     throw new Error("--sessions must be between 1 and 10000");
@@ -138,7 +157,7 @@ function main() {
     }
     return artworks[artworks.length - 1];
   };
-  // Peak-weighted booth hours, 10:00-20:00 SGT.
+  // Peak-weighted booth hours, 10:00-20:00 local time (ANALYTICS_UTC_OFFSET_MINUTES).
   const hourWeights = [4, 7, 11, 15, 17, 15, 12, 9, 6, 4];
   const pickTimeMs = (dayStartUtcMs: number) => {
     let roll = rand() * hourWeights.reduce((a, b) => a + b, 0);
@@ -157,7 +176,9 @@ function main() {
     );
   };
 
-  const dayStartUtcMs = Date.parse(`${opts.dateSgt}T00:00:00+08:00`);
+  const [year, month, day] = opts.date.split("-").map(Number);
+  const dayStartUtcMs =
+    Date.UTC(year, month - 1, day, 0, 0, 0) - opts.utcOffsetMinutes * 60_000;
   const seriesSlugs = ["coastal-light", "night-transit", "paper-studies"];
   const chapterIds = ["cover", "timelapse", "reference", "story", "outro"];
   const cameraReasons = ["permission", "not_found", "in_use", "timeout", "unsupported"];
@@ -481,7 +502,17 @@ function main() {
   seedAll();
   db.close();
   console.log(
-    JSON.stringify({ dataDir, dbPath, dateSgt: opts.dateSgt, ...totals }, null, 2)
+    JSON.stringify(
+      {
+        dataDir,
+        dbPath,
+        date: opts.date,
+        utcOffsetMinutes: opts.utcOffsetMinutes,
+        ...totals,
+      },
+      null,
+      2
+    )
   );
 }
 

@@ -29,6 +29,7 @@ import {
 import {
   AnalyticsParamError,
   getAdminAnalytics,
+  getAnalyticsUtcOffsetMinutes,
   parseAnalyticsParams,
 } from "../analytics.js";
 import {
@@ -527,7 +528,7 @@ export function createAdminRoutes(deps: AppDeps): Hono {
   };
 
   router.post("/api/admin/login", async (c) => {
-    const clientIp = getClientIp(c);
+    const clientIp = getClientIp(c, { trustProxy: config.trustProxy });
     const limit = loginLimiter.check(clientIp);
     if (!limit.allowed) {
       c.header("Retry-After", String(limit.retryAfterSeconds));
@@ -861,7 +862,10 @@ export function createAdminRoutes(deps: AppDeps): Hono {
 
   // Exhibition start time: persisted default start for booth analytics.
   router.get("/api/admin/exhibition", adminAuth, (c) => {
-    return c.json({ startAt: readExhibitionStartAt(db) });
+    return c.json({
+      startAt: readExhibitionStartAt(db),
+      utcOffsetMinutes: getAnalyticsUtcOffsetMinutes(),
+    });
   });
 
   router.patch("/api/admin/exhibition", adminAuth, async (c) => {
@@ -880,7 +884,10 @@ export function createAdminRoutes(deps: AppDeps): Hono {
     }
     if (body.startAt === null) {
       deleteSiteSetting(db, "exhibition_start_at");
-      return c.json({ startAt: null });
+      return c.json({
+        startAt: null,
+        utcOffsetMinutes: getAnalyticsUtcOffsetMinutes(),
+      });
     }
     const ms =
       typeof body.startAt === "string" ? Date.parse(body.startAt) : NaN;
@@ -892,7 +899,10 @@ export function createAdminRoutes(deps: AppDeps): Hono {
     }
     const startAt = new Date(ms).toISOString();
     setSiteSetting(db, "exhibition_start_at", startAt);
-    return c.json({ startAt });
+    return c.json({
+      startAt,
+      utcOffsetMinutes: getAnalyticsUtcOffsetMinutes(),
+    });
   });
 
   router.get("/api/admin/artworks", adminAuth, (c) => {

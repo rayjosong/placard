@@ -283,7 +283,7 @@ export function createPublicRoutes(deps: AppDeps): Hono {
         // Analytics must never break the visitor flow.
       }
     };
-    const clientIp = getClientIp(c);
+    const clientIp = getClientIp(c, { trustProxy: config.trustProxy });
     const limit = scanRateLimiter.check(clientIp);
     if (!limit.allowed) {
       logScanFailure("rate_limited");

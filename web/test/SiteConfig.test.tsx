@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import App from "../src/App";
+import HomePage from "../src/pages/HomePage";
 import GalleryPage from "../src/pages/GalleryPage";
 import AboutPage from "../src/pages/AboutPage";
 import ScanPage from "../src/pages/ScanPage";
@@ -427,5 +428,87 @@ describe("Story labels, share toggle and credit", () => {
     expect(
       screen.getByRole("button", { name: /back to home/i }),
     ).toBeTruthy();
+  });
+});
+
+describe("HomePage tagline and hero medium", () => {
+  it("renders identity.tagline when set and omits it when empty", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(json({ artworks: [], series: [] })),
+    );
+
+    const { rerender } = render(
+      <SiteConfigContext.Provider
+        value={makeConfig({ identity: { tagline: "  Coastal riso studio  " } })}
+      >
+        <HomePage onNavigate={vi.fn()} />
+      </SiteConfigContext.Provider>,
+    );
+
+    expect(await screen.findByText("Coastal riso studio")).toBeTruthy();
+    expect(document.querySelector(".home-tagline")).toBeTruthy();
+    expect(screen.queryByText("60 × 96 mm")).toBeNull();
+
+    rerender(
+      <SiteConfigContext.Provider
+        value={makeConfig({ identity: { tagline: "   " } })}
+      >
+        <HomePage onNavigate={vi.fn()} />
+      </SiteConfigContext.Provider>,
+    );
+
+    expect(document.querySelector(".home-tagline")).toBeNull();
+  });
+
+  it("omits the hero medium line when empty and renders it when set", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn()
+        .mockResolvedValueOnce(
+          json({
+            artworks: [
+              {
+                id: "1",
+                slug: "july",
+                title: "July",
+                thumbUrl: "/media/1t.webp",
+                imageUrl: "/media/1.webp",
+                teaser: "",
+                externalUrl: null,
+                medium: "   ",
+              },
+            ],
+            series: [],
+          }),
+        )
+        .mockResolvedValueOnce(
+          json({
+            artworks: [
+              {
+                id: "2",
+                slug: "august",
+                title: "August",
+                thumbUrl: "/media/2t.webp",
+                imageUrl: "/media/2.webp",
+                teaser: "",
+                externalUrl: null,
+                medium: "Risograph on cotton",
+              },
+            ],
+            series: [],
+          }),
+        ),
+    );
+
+    const { unmount } = render(<HomePage onNavigate={vi.fn()} />);
+    expect(await screen.findByAltText("July")).toBeTruthy();
+    expect(document.querySelector(".home-hero-dims")).toBeNull();
+    expect(screen.queryByText("60 × 96 mm")).toBeNull();
+    unmount();
+
+    render(<HomePage onNavigate={vi.fn()} />);
+    expect(await screen.findByAltText("August")).toBeTruthy();
+    expect(screen.getByText("Risograph on cotton")).toBeTruthy();
   });
 });

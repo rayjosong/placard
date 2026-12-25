@@ -32,17 +32,30 @@ const PRESETS: Array<{ key: Preset; label: string }> = [
   { key: "1h", label: "Last 1h" },
   { key: "6h", label: "6h" },
   { key: "24h", label: "24h" },
-  { key: "today", label: "Today (SGT)" },
+  { key: "today", label: "Today" },
   { key: "7d", label: "7d" },
   { key: "all", label: "All" },
 ];
 
-const SGT_OFFSET_MS = 8 * 60 * 60 * 1000;
+const MS_PER_MINUTE = 60_000;
+const MS_PER_DAY = 86_400_000;
+
+function formatUtcOffsetLabel(offsetMinutes: number): string {
+  if (!Number.isFinite(offsetMinutes) || offsetMinutes === 0) return "UTC";
+  const sign = offsetMinutes > 0 ? "+" : "-";
+  const abs = Math.abs(Math.trunc(offsetMinutes));
+  const hours = Math.floor(abs / 60);
+  const mins = abs % 60;
+  return mins === 0
+    ? `UTC${sign}${hours}`
+    : `UTC${sign}${hours}:${String(mins).padStart(2, "0")}`;
+}
 
 function rangeForPreset(
   preset: Preset,
   now = Date.now(),
-  exhibitionStartMs: number | null = null
+  exhibitionStartMs: number | null = null,
+  offsetMinutes = 0
 ): { from: number; to: number } {
   switch (preset) {
     case "exhibition": {
@@ -50,7 +63,7 @@ function rangeForPreset(
         return { from: now - 24 * 60 * 60 * 1000, to: now };
       }
       // API caps ranges at 92 days; a future start shows an empty window.
-      const from = Math.max(exhibitionStartMs, now - 92 * 86400000);
+      const from = Math.max(exhibitionStartMs, now - 92 * MS_PER_DAY);
       return { from, to: Math.max(now, from + 60000) };
     }
     case "1h":
@@ -60,28 +73,29 @@ function rangeForPreset(
     case "24h":
       return { from: now - 24 * 60 * 60 * 1000, to: now };
     case "today": {
-      const sgtMidnight =
-        Math.floor((now + SGT_OFFSET_MS) / 86400000) * 86400000 - SGT_OFFSET_MS;
-      return { from: sgtMidnight, to: Math.max(now, sgtMidnight + 60000) };
+      const offsetMs = offsetMinutes * MS_PER_MINUTE;
+      const localMidnight =
+        Math.floor((now + offsetMs) / MS_PER_DAY) * MS_PER_DAY - offsetMs;
+      return { from: localMidnight, to: Math.max(now, localMidnight + 60000) };
     }
     case "7d":
-      return { from: now - 7 * 86400000, to: now };
+      return { from: now - 7 * MS_PER_DAY, to: now };
     case "all":
       // API caps ranges at 92 days.
-      return { from: now - 92 * 86400000, to: now };
+      return { from: now - 92 * MS_PER_DAY, to: now };
     default:
       return { from: now - 24 * 60 * 60 * 1000, to: now };
   }
 }
 
-const sgtTime = new Intl.DateTimeFormat("en-SG", {
-  timeZone: "Asia/Singapore",
+const offsetTimeFormatter = new Intl.DateTimeFormat("en-GB", {
+  timeZone: "UTC",
   hour: "2-digit",
   minute: "2-digit",
   hour12: false,
 });
-const sgtDateTime = new Intl.DateTimeFormat("en-SG", {
-  timeZone: "Asia/Singapore",
+const offsetDateTimeFormatter = new Intl.DateTimeFormat("en-GB", {
+  timeZone: "UTC",
   day: "2-digit",
   month: "short",
   hour: "2-digit",
@@ -89,18 +103,51 @@ const sgtDateTime = new Intl.DateTimeFormat("en-SG", {
   hour12: false,
 });
 
-/** ISO timestamp -> datetime-local value in SGT wall time. */
-function toSgtInputValue(iso: string): string {
-  const ms = Date.parse(iso);
-  if (Number.isNaN(ms)) return "";
-  return new Date(ms + SGT_OFFSET_MS).toISOString().slice(0, 16);
+function formatOffsetTime(epochMs: number, offsetMinutes: number): string {
+  return offsetTimeFormatter.format(
+    new Date(epochMs + offsetMinutes * MS_PER_MINUTE)
+  );
 }
 
-/** datetime-local value read as SGT wall time -> epoch ms (NaN if invalid). */
-function parseSgtInputValue(value: string): number {
+function formatOffsetDateTime(epochMs: number, offsetMinutes: number): string {
+  return offsetDateTimeFormatter.format(
+    new Date(epochMs + offsetMinutes * MS_PER_MINUTE)
+  );
+}
+
+/** ISO timestamp -> datetime-local value in fixed UTC-offset wall time. */
+function toOffsetInputValue(iso: string, offsetMinutes: number): string {
+  const ms = Date.parse(iso);
+  if (Number.isNaN(ms)) return "";
+  return new Date(ms + offsetMinutes * MS_PER_MINUTE).toISOString().slice(0, 16);
+}
+
+/** datetime-local value read as fixed UTC-offset wall time -> epoch ms (NaN if invalid). */
+function parseOffsetInputValue(value: string, offsetMinutes: number): number {
   if (!value) return NaN;
-  const withSeconds = value.length === 16 ? `${value}:00` : value;
-  return Date.parse(`${withSeconds}+08:00`);
+  const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2}))?/.exec(
+    value.trim()
+  );
+  if (!match) return NaN;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const hour = Number(match[4]);
+  const minute = Number(match[5]);
+  const second = Number(match[6] ?? "0");
+  const wallUtcMs = Date.UTC(year, month - 1, day, hour, minute, second);
+  const check = new Date(wallUtcMs);
+  if (
+    check.getUTCFullYear() !== year ||
+    check.getUTCMonth() !== month - 1 ||
+    check.getUTCDate() !== day ||
+    check.getUTCHours() !== hour ||
+    check.getUTCMinutes() !== minute ||
+    check.getUTCSeconds() !== second
+  ) {
+    return NaN;
+  }
+  return wallUtcMs - offsetMinutes * MS_PER_MINUTE;
 }
 
 function fmtPct(rate: number): string {
@@ -180,6 +227,7 @@ function TimeChart({
   height,
   syncKey,
   yLabel,
+  utcOffsetMinutes,
   onZoom,
 }: {
   times: number[];
@@ -187,6 +235,7 @@ function TimeChart({
   height: number;
   syncKey: string;
   yLabel: string;
+  utcOffsetMinutes: number;
   onZoom?: (fromMs: number, toMs: number) => void;
 }) {
   const hostRef = useRef<HTMLDivElement | null>(null);
@@ -228,7 +277,7 @@ function TimeChart({
       axes: [
         {
           values: (_u, ticks) =>
-            ticks.map((t) => sgtTime.format(new Date(t * 1000))),
+            ticks.map((t) => formatOffsetTime(t * 1000, utcOffsetMinutes)),
           stroke: "#71717a",
           grid: { stroke: "rgba(228,228,231,0.7)" },
         },
@@ -267,7 +316,8 @@ function TimeChart({
                   `<div><span style="color:${s.color}">●</span> ${s.label}: <strong>${s.values[idx] ?? 0}</strong></div>`
               )
               .join("");
-            tip.innerHTML = `<div class="analytics-tooltip-time">${sgtDateTime.format(new Date(t * 1000))} SGT</div>${lines}`;
+            const tzLabel = formatUtcOffsetLabel(utcOffsetMinutes);
+            tip.innerHTML = `<div class="analytics-tooltip-time">${formatOffsetDateTime(t * 1000, utcOffsetMinutes)} ${tzLabel}</div>${lines}`;
             tip.style.display = "block";
             const hostWidth = host.clientWidth;
             const left = Math.min(
@@ -313,7 +363,7 @@ function TimeChart({
     };
     // dataKey captures times + series values/visibility.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [dataKey, height, syncKey, yLabel]);
+  }, [dataKey, height, syncKey, yLabel, utcOffsetMinutes]);
 
   return (
     <div className="analytics-chart-wrap">
@@ -361,6 +411,7 @@ export default function StatsTab({ onChanged, onUnauthorized }: StatsTabProps) {
   const [range, setRange] = useState(() => rangeForPreset("24h"));
   const [customFrom, setCustomFrom] = useState("");
   const [customTo, setCustomTo] = useState("");
+  const [utcOffsetMinutes, setUtcOffsetMinutes] = useState(0);
   const [exhibitionStartAt, setExhibitionStartAt] = useState<string | null>(null);
   const [exhibitionLoaded, setExhibitionLoaded] = useState(false);
   const [exhibitionInput, setExhibitionInput] = useState("");
@@ -376,6 +427,7 @@ export default function StatsTab({ onChanged, onUnauthorized }: StatsTabProps) {
     Errors: true,
   });
   const fetchSeq = useRef(0);
+  const tzLabel = formatUtcOffsetLabel(utcOffsetMinutes);
 
   const loadAnalytics = useCallback(
     async (r: { from: number; to: number }, artworkId: string | null) => {
@@ -388,7 +440,15 @@ export default function StatsTab({ onChanged, onUnauthorized }: StatsTabProps) {
           to: new Date(r.to).toISOString(),
           artworkId,
         });
-        if (fetchSeq.current === seq) setAnalytics(data);
+        if (fetchSeq.current === seq) {
+          setAnalytics(data);
+          if (
+            typeof data.utcOffsetMinutes === "number" &&
+            Number.isFinite(data.utcOffsetMinutes)
+          ) {
+            setUtcOffsetMinutes(data.utcOffsetMinutes);
+          }
+        }
       } catch (err) {
         if (fetchSeq.current !== seq) return;
         if (err instanceof ApiError && err.status === 401) {
@@ -426,12 +486,28 @@ export default function StatsTab({ onChanged, onUnauthorized }: StatsTabProps) {
     getExhibitionSettings()
       .then((res) => {
         if (cancelled) return;
+        const nextOffset =
+          typeof res.utcOffsetMinutes === "number" &&
+          Number.isFinite(res.utcOffsetMinutes)
+            ? res.utcOffsetMinutes
+            : 0;
+        if (
+          typeof res.utcOffsetMinutes === "number" &&
+          Number.isFinite(res.utcOffsetMinutes)
+        ) {
+          setUtcOffsetMinutes(res.utcOffsetMinutes);
+        }
         if (res.startAt && !Number.isNaN(Date.parse(res.startAt))) {
           setExhibitionStartAt(res.startAt);
-          setExhibitionInput(toSgtInputValue(res.startAt));
+          setExhibitionInput(toOffsetInputValue(res.startAt, nextOffset));
           setPreset("exhibition");
           setRange(
-            rangeForPreset("exhibition", Date.now(), Date.parse(res.startAt))
+            rangeForPreset(
+              "exhibition",
+              Date.now(),
+              Date.parse(res.startAt),
+              nextOffset
+            )
           );
         }
       })
@@ -449,6 +525,12 @@ export default function StatsTab({ onChanged, onUnauthorized }: StatsTabProps) {
   }, [onUnauthorized]);
 
   useEffect(() => {
+    if (exhibitionStartAt && !Number.isNaN(Date.parse(exhibitionStartAt))) {
+      setExhibitionInput(toOffsetInputValue(exhibitionStartAt, utcOffsetMinutes));
+    }
+  }, [exhibitionStartAt, utcOffsetMinutes]);
+
+  useEffect(() => {
     if (!exhibitionLoaded) return;
     void loadAnalytics(range, artworkFilter?.id ?? null);
   }, [exhibitionLoaded, range, artworkFilter, loadAnalytics]);
@@ -459,7 +541,9 @@ export default function StatsTab({ onChanged, onUnauthorized }: StatsTabProps) {
       if (document.hidden) return;
       // Rolling presets slide forward; custom/zoomed ranges stay fixed.
       if (preset !== "custom" && !zoomed) {
-        setRange(rangeForPreset(preset, Date.now(), exhibitionStartMs));
+        setRange(
+          rangeForPreset(preset, Date.now(), exhibitionStartMs, utcOffsetMinutes)
+        );
       } else {
         void loadAnalytics(range, artworkFilter?.id ?? null);
       }
@@ -473,13 +557,16 @@ export default function StatsTab({ onChanged, onUnauthorized }: StatsTabProps) {
     artworkFilter,
     loadAnalytics,
     exhibitionStartMs,
+    utcOffsetMinutes,
   ]);
 
   const applyPreset = (next: Preset) => {
     setPreset(next);
     setZoomed(false);
     if (next !== "custom")
-      setRange(rangeForPreset(next, Date.now(), exhibitionStartMs));
+      setRange(
+        rangeForPreset(next, Date.now(), exhibitionStartMs, utcOffsetMinutes)
+      );
   };
 
   const applyCustom = () => {
@@ -495,7 +582,7 @@ export default function StatsTab({ onChanged, onUnauthorized }: StatsTabProps) {
   };
 
   const saveExhibitionStart = async () => {
-    const ms = parseSgtInputValue(exhibitionInput);
+    const ms = parseOffsetInputValue(exhibitionInput, utcOffsetMinutes);
     if (Number.isNaN(ms)) {
       setExhibitionMessage("Pick a valid exhibition start date and time.");
       return;
@@ -504,11 +591,21 @@ export default function StatsTab({ onChanged, onUnauthorized }: StatsTabProps) {
     setExhibitionMessage(null);
     try {
       const res = await updateExhibitionSettings(new Date(ms).toISOString());
+      const nextOffset =
+        typeof res.utcOffsetMinutes === "number" &&
+        Number.isFinite(res.utcOffsetMinutes)
+          ? res.utcOffsetMinutes
+          : utcOffsetMinutes;
+      if (nextOffset !== utcOffsetMinutes) {
+        setUtcOffsetMinutes(nextOffset);
+      }
       setExhibitionStartAt(res.startAt);
-      if (res.startAt) setExhibitionInput(toSgtInputValue(res.startAt));
+      if (res.startAt) {
+        setExhibitionInput(toOffsetInputValue(res.startAt, nextOffset));
+      }
       setPreset("exhibition");
       setZoomed(false);
-      setRange(rangeForPreset("exhibition", Date.now(), ms));
+      setRange(rangeForPreset("exhibition", Date.now(), ms, nextOffset));
       setExhibitionMessage(
         "Saved. Stats now default to exhibition start → now, on any device."
       );
@@ -653,7 +750,8 @@ export default function StatsTab({ onChanged, onUnauthorized }: StatsTabProps) {
         <div className="section-header-row">
           <h2>Booth analytics</h2>
           <span className="mono-meta">
-            {sgtDateTime.format(new Date(range.from))} → {sgtDateTime.format(new Date(range.to))} SGT
+            {formatOffsetDateTime(range.from, utcOffsetMinutes)} →{" "}
+            {formatOffsetDateTime(range.to, utcOffsetMinutes)} {tzLabel}
             {analytics ? ` · bucket ${analytics.range.bucketSeconds / 60}m` : ""}
             {loading ? " · loading…" : ""}
           </span>
@@ -723,8 +821,18 @@ export default function StatsTab({ onChanged, onUnauthorized }: StatsTabProps) {
               type="button"
               className="btn btn-secondary btn-sm"
               onClick={() => {
-                if (preset !== "custom" && !zoomed) setRange(rangeForPreset(preset, Date.now(), exhibitionStartMs));
-                else void loadAnalytics(range, artworkFilter?.id ?? null);
+                if (preset !== "custom" && !zoomed) {
+                  setRange(
+                    rangeForPreset(
+                      preset,
+                      Date.now(),
+                      exhibitionStartMs,
+                      utcOffsetMinutes
+                    )
+                  );
+                } else {
+                  void loadAnalytics(range, artworkFilter?.id ?? null);
+                }
                 void loadStats();
               }}
             >
@@ -734,7 +842,7 @@ export default function StatsTab({ onChanged, onUnauthorized }: StatsTabProps) {
         </div>
         <div className="analytics-custom analytics-exhibition">
           <label>
-            Exhibition start (SGT)
+            Exhibition start ({tzLabel})
             <input
               type="datetime-local"
               value={exhibitionInput}
@@ -766,7 +874,7 @@ export default function StatsTab({ onChanged, onUnauthorized }: StatsTabProps) {
           <span className="muted-text analytics-exhibition-note" role="status">
             {exhibitionMessage ??
               (exhibitionStartAt
-                ? `Saved start: ${sgtDateTime.format(new Date(exhibitionStartAt))} SGT. Stats default to start → now; change it any time.`
+                ? `Saved start: ${formatOffsetDateTime(Date.parse(exhibitionStartAt), utcOffsetMinutes)} ${tzLabel}. Stats default to start → now; change it any time.`
                 : "Set once and stats default to exhibition start → now. Saved on the server, so it applies on any device.")}
           </span>
         </div>
@@ -902,6 +1010,7 @@ export default function StatsTab({ onChanged, onUnauthorized }: StatsTabProps) {
                 height={260}
                 syncKey="booth-analytics"
                 yLabel="count"
+                utcOffsetMinutes={utcOffsetMinutes}
                 onZoom={handleZoom}
               />
             ) : (
@@ -919,6 +1028,7 @@ export default function StatsTab({ onChanged, onUnauthorized }: StatsTabProps) {
                   height={180}
                   syncKey="booth-analytics"
                   yLabel="ms"
+                  utcOffsetMinutes={utcOffsetMinutes}
                 />
               ) : (
                 <p className="muted-text analytics-panel-empty">No scans in range.</p>

@@ -87,6 +87,7 @@ export interface LoadConfigOptions {
 export interface AppConfig {
   port: number;
   host: string;
+  trustProxy: boolean;
   dataDir: string;
   dbPath: string;
   uploadsDir: string;
@@ -169,6 +170,16 @@ function parseNumber(raw: string | undefined, fallback: number): number {
   if (!raw || raw.trim() === "") return fallback;
   const parsed = Number(raw);
   return Number.isFinite(parsed) ? parsed : fallback;
+}
+
+function parseBoolean(raw: string | undefined, fallback = false): boolean {
+  if (!raw) return fallback;
+  const value = raw.trim().toLowerCase();
+  if (value === "1" || value === "true" || value === "yes") return true;
+  if (value === "0" || value === "false" || value === "no" || value === "") {
+    return false;
+  }
+  return fallback;
 }
 
 function parseEmbeddingProvider(raw: unknown): EmbeddingProviderName {
@@ -815,6 +826,7 @@ export function loadConfig(
   return {
     port: parseNumber(env.PORT, 3000),
     host: (env.HOST ?? "0.0.0.0").trim() || "0.0.0.0",
+    trustProxy: parseBoolean(env.TRUST_PROXY, false),
     dataDir,
     dbPath: path.join(dataDir, "app.db"),
     uploadsDir: path.join(dataDir, "uploads"),

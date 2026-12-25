@@ -528,6 +528,8 @@ export function updateAdminSettings(
 export interface ExhibitionSettings {
   /** ISO timestamp the exhibition started, or null when not set. */
   startAt: string | null;
+  /** Server-configured analytics display UTC offset in minutes. */
+  utcOffsetMinutes?: number;
 }
 
 export function getExhibitionSettings(): Promise<ExhibitionSettings> {
@@ -718,6 +720,7 @@ export function getAdminStats(): Promise<AdminStatsResponse> {
 
 export interface AdminAnalyticsResponse {
   range: { from: string; to: string; bucketSeconds: number };
+  utcOffsetMinutes?: number;
   artworkId: string | null;
   series: Array<{
     t: string;

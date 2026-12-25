@@ -28,9 +28,13 @@ export const BUCKET_SECONDS = {
 
 export type BucketKey = keyof typeof BUCKET_SECONDS;
 
-function analyticsOffsetMs(): number {
+export function getAnalyticsUtcOffsetMinutes(): number {
   const raw = Number(process.env.ANALYTICS_UTC_OFFSET_MINUTES ?? "0");
-  return Number.isFinite(raw) ? raw * 60 * 1000 : 0;
+  return Number.isFinite(raw) ? raw : 0;
+}
+
+function analyticsOffsetMs(): number {
+  return getAnalyticsUtcOffsetMinutes() * 60 * 1000;
 }
 const MAX_RANGE_MS = 92 * 24 * 60 * 60 * 1000;
 const PROCESSED_OUTCOMES = new Set(["matched", "no_match"]);
@@ -1105,6 +1109,7 @@ export function getAdminAnalytics(
       to: new Date(toMs).toISOString(),
       bucketSeconds,
     },
+    utcOffsetMinutes: getAnalyticsUtcOffsetMinutes(),
     artworkId,
     series,
     latencySeries,

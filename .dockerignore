@@ -18,7 +18,7 @@ providers.config.yaml
 
 # Non-runtime docs, media, and test fixtures
 docs/
-brag-output/
+brag-output*/
 bench-queries/
 sample-bundle/
 sample-bundle.zip

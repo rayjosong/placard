@@ -38,6 +38,21 @@ describe("loadConfig provider config file", () => {
     expect(config.matchMarginThreshold).toBe(0.06);
     expect(config.scanRateLimitMax).toBe(120);
     expect(config.scanRateLimitWindowMs).toBe(60000);
+    expect(config.trustProxy).toBe(false);
+  });
+
+  it("parses TRUST_PROXY boolean values", () => {
+    const tmpDir = createTempDir();
+
+    for (const truthy of ["1", "true", "TRUE", "True", "yes", "YES", " true "]) {
+      const config = loadConfig({ DATA_DIR: tmpDir, TRUST_PROXY: truthy });
+      expect(config.trustProxy).toBe(true);
+    }
+
+    for (const falsy of ["0", "false", "FALSE", "no", "NO", "", "   ", "invalid"]) {
+      const config = loadConfig({ DATA_DIR: tmpDir, TRUST_PROXY: falsy });
+      expect(config.trustProxy).toBe(false);
+    }
   });
 
   it("loads provider settings from PROVIDER_CONFIG_PATH", () => {

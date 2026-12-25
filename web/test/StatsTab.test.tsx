@@ -403,12 +403,12 @@ describe("StatsTab analytics dashboard", () => {
     render(<StatsTab onChanged={async () => {}} onUnauthorized={() => {}} />);
     expect(await screen.findByText("Unique visitors")).toBeTruthy();
 
-    const sgtInput = (ms: number) =>
-      new Date(ms + 8 * 3600 * 1000).toISOString().slice(0, 16);
+    const utcInput = (ms: number) =>
+      new Date(ms).toISOString().slice(0, 16);
     const startMs = Math.floor((Date.now() - 2 * 3600 * 1000) / 60000) * 60000;
     const startIso = new Date(startMs).toISOString();
-    const input = screen.getByLabelText(/Exhibition start \(SGT\)/);
-    fireEvent.change(input, { target: { value: sgtInput(startMs) } });
+    const input = screen.getByLabelText(/Exhibition start \(UTC\)/);
+    fireEvent.change(input, { target: { value: utcInput(startMs) } });
     fireEvent.click(screen.getByRole("button", { name: "Set start" }));
     await waitFor(() =>
       expect(updateExhibitionMock).toHaveBeenCalledWith(startIso)
@@ -419,7 +419,7 @@ describe("StatsTab analytics dashboard", () => {
     expect(await screen.findByText(/Stats now default/)).toBeTruthy();
 
     const changedMs = startMs + 3600 * 1000;
-    fireEvent.change(input, { target: { value: sgtInput(changedMs) } });
+    fireEvent.change(input, { target: { value: utcInput(changedMs) } });
     fireEvent.click(screen.getByRole("button", { name: "Change start" }));
     await waitFor(() =>
       expect(updateExhibitionMock).toHaveBeenLastCalledWith(
@@ -433,5 +433,45 @@ describe("StatsTab analytics dashboard", () => {
     );
     expect(await screen.findByText(/Exhibition start cleared/)).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Exhibition" })).toBeNull();
+  });
+
+  it("formats exhibition start and labels using server utcOffsetMinutes", async () => {
+    const startIso = "2026-12-19T02:00:00.000Z";
+    exhibitionMock.mockResolvedValue({ startAt: startIso, utcOffsetMinutes: 480 });
+    analyticsMock.mockResolvedValue(fixture({ utcOffsetMinutes: 480 }));
+    updateExhibitionMock.mockImplementation(async (startAt) => ({
+      startAt,
+      utcOffsetMinutes: 480,
+    }));
+
+    render(<StatsTab onChanged={async () => {}} onUnauthorized={() => {}} />);
+    const input = (await screen.findByLabelText(
+      /Exhibition start \(UTC\+8\)/
+    )) as HTMLInputElement;
+    expect(input.value).toBe("2026-12-19T10:00");
+    expect(screen.getByText(/Saved start:.*UTC\+8/)).toBeTruthy();
+    expect(screen.getByText(/→.*UTC\+8/)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Today" })).toBeTruthy();
+
+    fireEvent.change(input, { target: { value: "2026-12-19T11:30" } });
+    fireEvent.click(screen.getByRole("button", { name: "Change start" }));
+    await waitFor(() =>
+      expect(updateExhibitionMock).toHaveBeenCalledWith(
+        "2026-12-19T03:30:00.000Z"
+      )
+    );
+  });
+
+  it("updates offset label when negative utcOffsetMinutes arrives from analytics", async () => {
+    const startIso = "2026-12-19T02:00:00.000Z";
+    exhibitionMock.mockResolvedValue({ startAt: startIso });
+    analyticsMock.mockResolvedValue(fixture({ utcOffsetMinutes: -300 }));
+
+    render(<StatsTab onChanged={async () => {}} onUnauthorized={() => {}} />);
+    const input = (await screen.findByLabelText(
+      /Exhibition start \(UTC-5\)/
+    )) as HTMLInputElement;
+    await waitFor(() => expect(input.value).toBe("2026-12-18T21:00"));
+    expect(screen.getByText(/Saved start:.*UTC-5/)).toBeTruthy();
   });
 });

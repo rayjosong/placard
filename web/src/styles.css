@@ -644,6 +644,12 @@ code {
   min-width: 0;
 }
 
+.home-tagline {
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--text-secondary);
+}
+
 .home-event-meta {
   font-size: 11px;
   line-height: 16px;

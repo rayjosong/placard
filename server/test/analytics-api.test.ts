@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import {
   bucketStartMs,
   getAdminAnalytics,
+  getAnalyticsUtcOffsetMinutes,
   parseAnalyticsParams,
 } from "../src/analytics.js";
 import { createApp } from "../src/app.js";
@@ -717,58 +718,90 @@ describe("admin analytics API aggregation", () => {
     });
     expect(bad.status).toBe(400);
 
-    const ok = await app.request(
-      "/api/admin/analytics?from=2026-12-19T00:00:00%2B08:00&to=2026-12-20T00:00:00%2B08:00&bucket=1h",
-      { headers: { Cookie: cookie } }
-    );
-    expect(ok.status).toBe(200);
-    const body = (await ok.json()) as { series: unknown[]; kpis: { scans: number } };
-    expect(body.series).toHaveLength(24);
-    expect(body.kpis.scans).toBe(0);
+    const prevOffset = process.env.ANALYTICS_UTC_OFFSET_MINUTES;
+    try {
+      delete process.env.ANALYTICS_UTC_OFFSET_MINUTES;
+      expect(getAnalyticsUtcOffsetMinutes()).toBe(0);
 
-    // Exhibition start: unset by default, persists, can change and clear.
-    const unauthExhibition = await app.request("/api/admin/exhibition");
-    expect(unauthExhibition.status).toBe(401);
+      process.env.ANALYTICS_UTC_OFFSET_MINUTES = "480";
+      expect(getAnalyticsUtcOffsetMinutes()).toBe(480);
 
-    const unset = await app.request("/api/admin/exhibition", {
-      headers: { Cookie: cookie },
-    });
-    expect(await unset.json()).toEqual({ startAt: null });
+      const ok = await app.request(
+        "/api/admin/analytics?from=2026-12-19T00:00:00%2B08:00&to=2026-12-20T00:00:00%2B08:00&bucket=1h",
+        { headers: { Cookie: cookie } }
+      );
+      expect(ok.status).toBe(200);
+      const body = (await ok.json()) as {
+        series: unknown[];
+        kpis: { scans: number };
+        utcOffsetMinutes: number;
+      };
+      expect(body.series).toHaveLength(24);
+      expect(body.kpis.scans).toBe(0);
+      expect(body.utcOffsetMinutes).toBe(480);
 
-    const patchExhibition = (startAt: unknown) =>
-      app.request("/api/admin/exhibition", {
-        method: "PATCH",
-        headers: { Cookie: cookie, "Content-Type": "application/json" },
-        body: JSON.stringify({ startAt }),
+      // Exhibition start: unset by default, persists, can change and clear.
+      const unauthExhibition = await app.request("/api/admin/exhibition");
+      expect(unauthExhibition.status).toBe(401);
+
+      const unset = await app.request("/api/admin/exhibition", {
+        headers: { Cookie: cookie },
+      });
+      expect(await unset.json()).toEqual({
+        startAt: null,
+        utcOffsetMinutes: 480,
       });
 
-    const set = await patchExhibition("2026-12-19T12:00:00+08:00");
-    expect(set.status).toBe(200);
-    expect(await set.json()).toEqual({
-      startAt: "2026-12-19T04:00:00.000Z",
-    });
+      const patchExhibition = (startAt: unknown) =>
+        app.request("/api/admin/exhibition", {
+          method: "PATCH",
+          headers: { Cookie: cookie, "Content-Type": "application/json" },
+          body: JSON.stringify({ startAt }),
+        });
 
-    const changed = await patchExhibition("2026-12-20T12:00:00+08:00");
-    expect(await changed.json()).toEqual({
-      startAt: "2026-12-20T04:00:00.000Z",
-    });
+      const set = await patchExhibition("2026-12-19T12:00:00+08:00");
+      expect(set.status).toBe(200);
+      expect(await set.json()).toEqual({
+        startAt: "2026-12-19T04:00:00.000Z",
+        utcOffsetMinutes: 480,
+      });
 
-    const invalid = await patchExhibition("not-a-date");
-    expect(invalid.status).toBe(400);
+      const changed = await patchExhibition("2026-12-20T12:00:00+08:00");
+      expect(await changed.json()).toEqual({
+        startAt: "2026-12-20T04:00:00.000Z",
+        utcOffsetMinutes: 480,
+      });
 
-    const persisted = await app.request("/api/admin/exhibition", {
-      headers: { Cookie: cookie },
-    });
-    expect(await persisted.json()).toEqual({
-      startAt: "2026-12-20T04:00:00.000Z",
-    });
+      const invalid = await patchExhibition("not-a-date");
+      expect(invalid.status).toBe(400);
 
-    const cleared = await patchExhibition(null);
-    expect(await cleared.json()).toEqual({ startAt: null });
-    const afterClear = await app.request("/api/admin/exhibition", {
-      headers: { Cookie: cookie },
-    });
-    expect(await afterClear.json()).toEqual({ startAt: null });
-    db.close();
+      const persisted = await app.request("/api/admin/exhibition", {
+        headers: { Cookie: cookie },
+      });
+      expect(await persisted.json()).toEqual({
+        startAt: "2026-12-20T04:00:00.000Z",
+        utcOffsetMinutes: 480,
+      });
+
+      const cleared = await patchExhibition(null);
+      expect(await cleared.json()).toEqual({
+        startAt: null,
+        utcOffsetMinutes: 480,
+      });
+      const afterClear = await app.request("/api/admin/exhibition", {
+        headers: { Cookie: cookie },
+      });
+      expect(await afterClear.json()).toEqual({
+        startAt: null,
+        utcOffsetMinutes: 480,
+      });
+    } finally {
+      if (prevOffset === undefined) {
+        delete process.env.ANALYTICS_UTC_OFFSET_MINUTES;
+      } else {
+        process.env.ANALYTICS_UTC_OFFSET_MINUTES = prevOffset;
+      }
+      db.close();
+    }
   });
 });

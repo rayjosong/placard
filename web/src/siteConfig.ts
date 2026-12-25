@@ -1,7 +1,6 @@
 /**
- * Frozen P0 site_config contract (coordinator-owned, shared by parallel
- * issue branches). Mirrors server/src/siteConfigTypes.ts. Do not diverge;
- * report flaws to the coordinator instead of improvising.
+ * Shared SiteConfig contract. Must stay in sync with
+ * server/src/siteConfigTypes.ts.
  */
 import { createContext, useContext } from "react";
 

@@ -1,8 +1,9 @@
 import fs from "node:fs";
 import AdmZip from "adm-zip";
+import { Hono } from "hono";
 import { afterEach, describe, expect, it } from "vitest";
 import { createApp } from "../src/app.js";
-import { LoginRateLimiter, ScanRateLimiter } from "../src/auth.js";
+import { getClientIp, LoginRateLimiter, ScanRateLimiter } from "../src/auth.js";
 import { hasDefaultSecrets, loadConfig } from "../src/config.js";
 import { openDatabase } from "../src/db.js";
 import { DevLocalEmbeddingProvider } from "../src/providers/devLocal.js";
@@ -21,6 +22,7 @@ const tempDirs: string[] = [];
 function createTestContext(overrides?: {
   scanRateLimitMax?: number;
   scanRateLimitWindowMs?: number;
+  trustProxy?: boolean;
 }) {
   const tmpDir = makeTempDir();
   tempDirs.push(tmpDir);
@@ -30,6 +32,10 @@ function createTestContext(overrides?: {
       DATA_DIR: tmpDir,
       ADMIN_PASSWORD: "secret-booth-password",
       SESSION_SECRET: "test-session-secret-long-enough",
+      TRUST_PROXY:
+        overrides?.trustProxy === undefined
+          ? "true"
+          : String(overrides.trustProxy),
     },
     {
       embedding: { provider: "dev-local" },
@@ -255,6 +261,137 @@ describe("Security & Hardening", () => {
       nowMs += 15 * 60 * 1000;
       expect(limiter.check("1.2.3.4").allowed).toBe(true);
     });
+
+    it("ignores spoofed proxy headers when trustProxy is false and honors them when true", async () => {
+      const app = new Hono();
+      app.get("/default", (c) => c.json({ ip: getClientIp(c) }));
+      app.get("/untrusted", (c) =>
+        c.json({ ip: getClientIp(c, { trustProxy: false }) })
+      );
+      app.get("/trusted", (c) =>
+        c.json({ ip: getClientIp(c, { trustProxy: true }) })
+      );
+
+      const headers = {
+        "cf-connecting-ip": "203.0.113.1",
+        "x-forwarded-for": "203.0.113.2, 10.0.0.1",
+        "x-real-ip": "203.0.113.3",
+      };
+      const socketEnv = {
+        incoming: { socket: { remoteAddress: "198.51.100.7" } },
+      };
+
+      const defaultRes = await app.request("/default", { headers }, socketEnv);
+      expect(await defaultRes.json()).toEqual({ ip: "198.51.100.7" });
+
+      const untrustedRes = await app.request(
+        "/untrusted",
+        { headers },
+        socketEnv
+      );
+      expect(await untrustedRes.json()).toEqual({ ip: "198.51.100.7" });
+
+      const untrustedNoSocket = await app.request("/untrusted", { headers });
+      expect(await untrustedNoSocket.json()).toEqual({ ip: "unknown" });
+
+      const trustedCf = await app.request("/trusted", { headers }, socketEnv);
+      expect(await trustedCf.json()).toEqual({ ip: "203.0.113.1" });
+
+      const trustedXff = await app.request(
+        "/trusted",
+        { headers: { "x-forwarded-for": "203.0.113.2, 10.0.0.1" } },
+        socketEnv
+      );
+      expect(await trustedXff.json()).toEqual({ ip: "203.0.113.2" });
+
+      const trustedReal = await app.request(
+        "/trusted",
+        { headers: { "x-real-ip": "203.0.113.3" } },
+        socketEnv
+      );
+      expect(await trustedReal.json()).toEqual({ ip: "203.0.113.3" });
+    });
+
+    it("prevents rotating spoofed headers from bypassing login/scan limits when trustProxy is false", async () => {
+      const { app, db } = createTestContext({
+        scanRateLimitMax: 1,
+        scanRateLimitWindowMs: 60000,
+        trustProxy: false,
+      });
+
+      try {
+        for (let i = 0; i < 10; i += 1) {
+          const res = await app.request("/api/admin/login", {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "x-forwarded-for": `203.0.113.${i}`,
+              "cf-connecting-ip": `198.51.100.${i}`,
+            },
+            body: JSON.stringify({ password: "wrong-password" }),
+          });
+          expect(res.status).toBe(401);
+        }
+
+        const blockedLogin = await app.request("/api/admin/login", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "x-forwarded-for": "203.0.113.250",
+            "cf-connecting-ip": "198.51.100.250",
+          },
+          body: JSON.stringify({ password: "secret-booth-password" }),
+        });
+        expect(blockedLogin.status).toBe(429);
+
+        const png = await createSyntheticArtwork("sunset");
+        const firstScan = await app.request("/api/scan", {
+          method: "POST",
+          headers: { "cf-connecting-ip": "203.0.113.1" },
+          body: scanForm(png),
+        });
+        expect(firstScan.status).toBe(200);
+
+        const blockedScan = await app.request("/api/scan", {
+          method: "POST",
+          headers: { "cf-connecting-ip": "203.0.113.2" },
+          body: scanForm(png),
+        });
+        expect(blockedScan.status).toBe(429);
+      } finally {
+        db.close();
+      }
+    });
+
+    it("enforces maxEntries cap by pruning expired entries first and evicting oldest", () => {
+      let nowMs = 1_000_000;
+      const limiter = new LoginRateLimiter({
+        maxAttempts: 1,
+        windowMs: 60_000,
+        maxEntries: 2,
+        now: () => nowMs,
+      });
+
+      limiter.recordFailure("ip-1");
+      nowMs += 10_000;
+      limiter.recordFailure("ip-2");
+      expect(limiter.check("ip-1").allowed).toBe(false);
+      expect(limiter.check("ip-2").allowed).toBe(false);
+
+      // Inserting ip-3 later evicts oldest live entry (ip-1)
+      nowMs += 10_000;
+      limiter.recordFailure("ip-3");
+      expect(limiter.check("ip-1").allowed).toBe(true);
+      expect(limiter.check("ip-2").allowed).toBe(false);
+      expect(limiter.check("ip-3").allowed).toBe(false);
+
+      // Advance so ip-2 expires while ip-3 is still active
+      nowMs += 50_000;
+      limiter.recordFailure("ip-4");
+      expect(limiter.check("ip-2").allowed).toBe(true);
+      expect(limiter.check("ip-3").allowed).toBe(false);
+      expect(limiter.check("ip-4").allowed).toBe(false);
+    });
   });
 
   describe("Scan rate limiting", () => {
@@ -388,6 +525,36 @@ describe("Security & Hardening", () => {
 
       nowMs += 60 * 1000;
       expect(limiter.check("1.2.3.4").allowed).toBe(true);
+    });
+
+    it("enforces maxEntries cap by pruning expired entries first and evicting oldest", () => {
+      let nowMs = 2_000_000;
+      const limiter = new ScanRateLimiter({
+        maxRequests: 1,
+        windowMs: 60_000,
+        maxEntries: 2,
+        now: () => nowMs,
+      });
+
+      limiter.record("ip-1");
+      nowMs += 10_000;
+      limiter.record("ip-2");
+      expect(limiter.check("ip-1").allowed).toBe(false);
+      expect(limiter.check("ip-2").allowed).toBe(false);
+
+      // Inserting ip-3 later evicts oldest live entry (ip-1)
+      nowMs += 10_000;
+      limiter.record("ip-3");
+      expect(limiter.check("ip-1").allowed).toBe(true);
+      expect(limiter.check("ip-2").allowed).toBe(false);
+      expect(limiter.check("ip-3").allowed).toBe(false);
+
+      // Advance so ip-2 expires while ip-3 is still active
+      nowMs += 50_000;
+      limiter.record("ip-4");
+      expect(limiter.check("ip-2").allowed).toBe(true);
+      expect(limiter.check("ip-3").allowed).toBe(false);
+      expect(limiter.check("ip-4").allowed).toBe(false);
     });
   });
 

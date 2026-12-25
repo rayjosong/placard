@@ -11,6 +11,7 @@ providers.config.prod.yaml
 *.db-journal
 uploads/
 providers.config.yaml
+brag-output*/
 bench-queries/
 sample-bundle/
 sample-bundle.zip

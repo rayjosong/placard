@@ -76,6 +76,7 @@ describe("HomePage, GalleryPage, and AboutPage", () => {
     ).toBeTruthy();
     expect(screen.getByAltText("Geometric Sun")).toBeTruthy();
     expect(screen.getByAltText("Mountain Lake")).toBeTruthy();
+    expect(screen.queryByText("60 × 96 mm")).toBeNull();
 
     fireEvent.click(screen.getByRole("button", { name: /scan an artwork/i }));
     expect(onNavigate).toHaveBeenCalledWith("/scan");

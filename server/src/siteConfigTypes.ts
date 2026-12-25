@@ -1,7 +1,6 @@
 /**
- * Frozen P0 site_config contract (coordinator-owned, shared by parallel
- * issue branches). Schema source: placard-p0-spec.md. Do not diverge;
- * report flaws to the coordinator instead of improvising.
+ * Shared SiteConfig contract. Must stay in sync with
+ * web/src/siteConfig.ts.
  */
 
 export interface SiteIdentity {

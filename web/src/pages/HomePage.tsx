@@ -17,6 +17,7 @@ export default function HomePage({ onNavigate }: HomePageProps) {
   const { identity, labels, features } = useSiteConfig();
   const brandTitle =
     identity.displayName.trim() || DEFAULT_SITE_CONFIG.identity.displayName;
+  const tagline = identity.tagline.trim();
 
   useEffect(() => {
     let cancelled = false;
@@ -81,6 +82,7 @@ export default function HomePage({ onNavigate }: HomePageProps) {
       <header className="top-bar home-top-bar">
         <div className="home-brand-group">
           <span className="brand-title">{brandTitle}</span>
+          {tagline && <span className="home-tagline">{tagline}</span>}
           <span className="home-event-meta mono-meta">
             {labels.homeMeta}
           </span>
@@ -117,9 +119,6 @@ export default function HomePage({ onNavigate }: HomePageProps) {
                       <span className="home-hero-title">
                         Table {singularNoun(labels, "print")}
                       </span>
-                      <span className="home-hero-dims mono-meta">
-                        60 × 96 mm
-                      </span>
                     </div>
                   )}
                 </div>
@@ -130,6 +129,7 @@ export default function HomePage({ onNavigate }: HomePageProps) {
               ? art.imageUrl ?? art.thumbUrl
               : art.thumbUrl ?? art.imageUrl;
             const href = `/art/${encodeURIComponent(art.slug)}`;
+            const heroMedium = art.medium?.trim() ?? "";
 
             return (
               <a
@@ -157,9 +157,11 @@ export default function HomePage({ onNavigate }: HomePageProps) {
                 {isHero && (
                   <div className="home-hero-caption">
                     <span className="home-hero-title">{art.title}</span>
-                    <span className="home-hero-dims mono-meta">
-                      {art.medium?.trim() || "60 × 96 mm"}
-                    </span>
+                    {heroMedium && (
+                      <span className="home-hero-dims mono-meta">
+                        {heroMedium}
+                      </span>
+                    )}
                   </div>
                 )}
               </a>

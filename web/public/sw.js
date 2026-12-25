@@ -1,5 +1,5 @@
-const APP_CACHE = "art-booth-app-v2";
-const MEDIA_CACHE = "art-booth-media-v1";
+const APP_CACHE = "placard-app-v1";
+const MEDIA_CACHE = "placard-media-v1";
 const VALID_CACHES = new Set([APP_CACHE, MEDIA_CACHE]);
 const MAX_MEDIA_ENTRIES = 120;
 
@@ -23,6 +23,7 @@ function isCacheableGet(url) {
   if (url.pathname === "/api/artworks") return true;
   if (url.pathname.startsWith("/api/artworks/")) return true;
   if (url.pathname === "/api/about") return true;
+  if (url.pathname === "/api/site") return true;
   return false;
 }
 

@@ -9,10 +9,6 @@ exhibitions. Place one QR code at the entrance or table. Visitors scan it,
 point their phone at any piece, confirm the match, and read the story
 behind that work. No app download. No QR sticker on every item.
 
-<!-- TODO before launch: replace this comment with the demo GIF or video.
-     20 to 30 seconds, vertical: hold a print, scan one handed, confirm
-     the match, open the story. Start on the print, not a logo. -->
-
 ## Why not a QR code on every piece?
 
 Stickers clutter the work, fall off, and need reprinting every time a
@@ -170,6 +166,7 @@ Cloudflare tunnel pointing at the server, or deploy with Docker:
 
 ```bash
 cp .env.example .env
+mkdir -p ./data
 cp providers.config.example.yaml ./data/providers.config.yaml
 # Edit .env secrets and ./data/providers.config.yaml provider keys.
 docker compose up -d --build
@@ -184,6 +181,9 @@ An example Fly.io configuration is in
   `providers.config.yaml`, never in committed files.
 - Set `ANALYTICS_UTC_OFFSET_MINUTES` to your venue timezone so day
   buckets align to local midnight. 480 is Singapore, 0 is UTC.
+- Set `TRUST_PROXY=true` when running behind Cloudflare Tunnel, Fly.io,
+  or another reverse proxy so client IPs and rate limits apply per
+  visitor rather than per proxy.
 - Back up `data/` before the event.
 
 ## Importing your catalogue

@@ -13,7 +13,9 @@ public site changes only when you press **Save changes**.
   About page, and also drive the browser tab title, social preview
   (Open Graph) metadata and the install manifest, so shared links and
   home-screen installs carry your name, not Placard's.
-- **Tagline** is the short line under your name on the home page.
+- **Tagline** is the short line under your name on the home page and
+  About page, and is used as the meta and social preview (Open Graph)
+  description (falling back to the artist bio when empty).
 - **Logo** (PNG, JPG or WebP, up to 2 MB) shows on the About page, the
   QR sign and as the site favicon. Logo changes apply immediately;
   everything else waits for Save.
